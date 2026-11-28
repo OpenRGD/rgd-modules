@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: 113b3b7a9aee76b18fd075e642a4df57d8f96b04
+          ref: 0ba7a5553d42d2f93913b11cd8a6d54daae7e2a7
           path: .upstream/core
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -28,7 +28,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Protect existing registry and exact Core pin
         run: |
-          test "$(git -C .upstream/core rev-parse HEAD)" = 113b3b7a9aee76b18fd075e642a4df57d8f96b04
+          test "$(git -C .upstream/core rev-parse HEAD)" = 0ba7a5553d42d2f93913b11cd8a6d54daae7e2a7
           git diff --exit-code 65b7385f31aecd2d6195d5eaa02d6a7277addbd9 HEAD -- registry rgd_registry tools/review_publication.py tools/review_trusted_candidate.py tools/release_ledger.py tools/tuf_ledger_authority.py tools/provenance_ledger_authority.py
           git diff --check 65b7385f31aecd2d6195d5eaa02d6a7277addbd9 HEAD
       - name: Install test-only pinned direct dependencies
