@@ -1,6 +1,14 @@
 # OpenRGD Module Registry
 
-**Candidate v0.1** — optional OpenRGD software module discovery and explicit installation. This distribution catalog is **not** a new Canonical RGD domain, a Body Adapter registry, or the source of motion/safety authority.
+**Candidate v0.1** · The official OpenRGD software release catalog.
+The Registry reviews publication and provenance. The
+[Module Manager](https://github.com/OpenRGD/rgd-module-manager) handles
+host planning and local software lifecycle. Existing clients retain the
+pinned Calibration installer during the transition.
+
+[MOD-CONS-01](docs/MOD-CONS-01.md) records the integrated Core checks,
+review history and outstanding admission decisions. An authenticated
+preview is read-only. Catalog membership grants no physical permissions.
 
 ## Bootstrap compatibility baseline
 
