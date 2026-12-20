@@ -1,0 +1,48 @@
+name: Registry with integrated Core
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check integrated source history
+        run: |
+          git merge-base --is-ancestor 30e01acb9346ec8fe754607346fcf757d86eed39 HEAD
+          git merge-base --is-ancestor 6554d0ff0cf4a04a6f10fda1ba3f6706dc63bdee HEAD
+          test "$(git rev-parse HEAD:docs/history/RFC-IMU-OBSERVATION-v0.1.md)" = "$(git rev-parse 6554d0ff0cf4a04a6f10fda1ba3f6706dc63bdee:docs/RFC-IMU-OBSERVATION-v0.1.md)"
+          test -z "$(git ls-tree -r HEAD -- migration/rgd-module-manager .github/workflows/manager-extraction.yml)"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: b06d556291883006d530590a12663059c510184e
+          path: .upstream/core
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test dependencies
+        run: |
+          python -m pip install jsonschema==4.23.0 packaging==25.0 build==1.3.0 pyproject-hooks==1.2.0 \
+            setuptools==80.9.0 wheel==0.45.1 tuf==7.0.1 'securesystemslib[crypto]==1.6.0' \
+            'tomli==2.2.1; python_version < "3.11"'
+      - name: Check catalog, publication, trust, ledger, provenance and preview
+        run: |
+          bash scripts/check_core_compatibility.sh "$PWD/.upstream/core"
+          git diff --exit-code HEAD --
