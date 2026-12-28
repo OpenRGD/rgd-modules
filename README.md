@@ -10,6 +10,9 @@ pinned Calibration installer during the transition.
 review history and outstanding admission decisions. An authenticated
 preview is read-only. Catalog membership grants no physical permissions.
 
+[MOD-DIST-01](docs/MOD-DIST-01.md) reviews the existing publication and
+installation profiles against the PERIPH wheel. Service admission stays on hold.
+
 ## Bootstrap compatibility baseline
 
 This table records the initial pinned Calibration release, not an independently maintained list of current releases. Use `python3 -m rgd_registry catalog` for the actual catalog.
