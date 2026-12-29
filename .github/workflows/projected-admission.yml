@@ -11,6 +11,7 @@ on:
       - 'registry/**'
       - 'rgd_registry/**'
       - 'docs/MOD-DIST-01B*.md'
+      - 'docs/MOD-DIST-01C.md'
       - '.github/workflows/projected-admission.yml'
   workflow_dispatch:
 permissions:
@@ -53,6 +54,18 @@ jobs:
           ref: 81839a48a9943288db1c515ff9301867b09fda79
           path: .upstream/manager
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: b06d556291883006d530590a12663059c510184e
+          path: .upstream/consumer
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/rgd-modules
+          ref: 0268b3748042d04fd3561553616388368881e04a
+          path: .upstream/legacy
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: ${{ matrix.python }}
@@ -78,3 +91,13 @@ jobs:
             python "$mode" tests_projected/replay.py .upstream "$RUNNER_TEMP/tool-wheels"
           done
           git diff --exit-code HEAD -- registry rgd_registry
+      - name: Replay independent preview through the pinned Manager Unix socket and CLI
+        env:
+          PIP_NO_INDEX: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          for mode in -IB -IBO; do
+            python "$mode" tests_projected/independent_preview.py .upstream
+          done
+          git diff --exit-code HEAD -- registry rgd_registry tools
