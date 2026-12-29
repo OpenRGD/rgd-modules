@@ -38,7 +38,9 @@ The tool validates the existing descriptor/index schemas and registry checks, re
 
 [MOD-DIST-01B](docs/MOD-DIST-01B.md) describes the two-file author workflow,
 the independent source and wheel comparison, and the authenticated Registry
-review. This candidate keeps projected releases out of the installation catalog.
+review. [MOD-DIST-01B.1](docs/MOD-DIST-01B.1.md) adds an offline signed build,
+candidate reservation and authenticated Manager preview. The installation
+catalog is unchanged.
 
 ## Offline discovery (no install / no execution)
 

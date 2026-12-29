@@ -51,21 +51,7 @@ def provenance_reservation_authorizer(*,catalog_id,ledger_id,manifest_raw,descri
         # Actual prior adapter refreshes/verifies TUF and wheel/legacy review.
         # A failure after refresh may advance protected cache but not ledger.
         ctx_raw=tuf(request_raw,proposal_raw,evidence_raw,prior_receipt_raw)
-        try:
-            root=cached_metadata(cache,"root",Root).signed
-            top=cached_metadata(cache,"targets",Targets).signed
-            roles=top.delegations.roles
-            # Same local protected cache and single writer context. No
-            # organizational independence or hostile concurrent cache proof.
-            materials=set()
-            for name in ("root","timestamp","snapshot","targets"):
-                materials.update(ed25519_material(root.keys,root.roles[name]))
-            materials.update(ed25519_material(top.delegations.keys,roles["publisher-"+namespace]))
-            if policy["builder_public_key"] in materials:
-                raise LedgerError("BUILDER_ROLE_KEY_REUSE")
-        except (TrustError,OSError,KeyError,AttributeError,TypeError,ValueError) as e:
-            if isinstance(e,LedgerError):raise
-            raise LedgerError("BUILDER_ROLE_SEPARATION_UNVERIFIED") from e
+        require_builder_separation(cache,namespace,policy)
         return encode_proposal({"profile":"TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE",
             "request_sha256":digest(request_raw),
             "review_target_sha256":digest(evidence_raw),
@@ -76,3 +62,21 @@ def provenance_reservation_authorizer(*,catalog_id,ledger_id,manifest_raw,descri
             "builder_key_separation_verified":True,
             "publication_committed":False,"installable":False,"grants_authority":False})
     return authorize
+
+
+def require_builder_separation(cache,namespace,policy):
+    try:
+        root=cached_metadata(cache,"root",Root).signed
+        top=cached_metadata(cache,"targets",Targets).signed
+        roles=top.delegations.roles
+        # Same local protected cache and single writer context. No
+        # organizational independence or hostile concurrent cache proof.
+        materials=set()
+        for name in ("root","timestamp","snapshot","targets"):
+            materials.update(ed25519_material(root.keys,root.roles[name]))
+        materials.update(ed25519_material(top.delegations.keys,roles["publisher-"+namespace]))
+        if policy["builder_public_key"] in materials:
+            raise LedgerError("BUILDER_ROLE_KEY_REUSE")
+    except (TrustError,OSError,KeyError,AttributeError,TypeError,ValueError) as e:
+        if isinstance(e,LedgerError):raise
+        raise LedgerError("BUILDER_ROLE_SEPARATION_UNVERIFIED") from e

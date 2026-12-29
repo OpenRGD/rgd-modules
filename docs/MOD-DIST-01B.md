@@ -2,14 +2,15 @@
 
 29 December 2026 · Offline candidate · Maintainer review
 
-**ACCEPT for offline review** of a passive Python command. **CHANGE required**
-in Core build provenance before projected sources can enter the authenticated
-catalog preview. **HOLD** release reservation through this path, publication,
-installation, service admission and activation.
+**ACCEPT for offline review** of a passive Python command. This intake
+stays read-only. [MOD-DIST-01B.1](MOD-DIST-01B.1.md) adds a separate,
+opt-in owner path for offline candidate reservation and authenticated
+preview. **HOLD** live reservation, publication, installation, service
+admission and activation.
 
 ## What changes for an author
 
-Keep the two files from the [Core guide](https://github.com/OpenRGD/openrgd/blob/f3f0fde9ba684f04a0f44bedad927f7274b9db78/contracts/source-projection/v0.2.0/README.md).
+Keep the two files from the [Core guide](https://github.com/OpenRGD/openrgd/blob/1d1dd2f4a8a3e9f28ada90943232cae03de122db/contracts/source-projection/v0.2.0/README.md).
 Commit `pyproject.toml` and `module.py`, use Core `stage`, build separately and
 submit the exact projection and wheel. The publisher can obtain the existing
 ReleaseProposal from the `proposal` member of Core's review. The reviewer
@@ -30,8 +31,8 @@ Use the same [publication bridge](../tools/review_publication.py),
 [ledger](../tools/release_ledger.py). Intake reads the latest disposition and
 checkpoint in one audited transaction. The tool has no reservation callback.
 A point-in-time result cannot prevent a later conflict or a new withdrawal.
-Any future writer must repeat authorization and uniqueness checks inside its
-transaction. The Manager retains sole custody of installation, jobs and
+The [projected writer](../tools/projected_reservation.py) repeats authorization
+and uniqueness checks inside its transaction. The Manager retains sole custody of installation, jobs and
 receipts. PERIPH owns resource admission and lifecycle.
 
 ## Independent comparison
@@ -99,7 +100,7 @@ The local result is diagnostic. Never accept a report as input authority.
 | Source | Selected revision | Scope |
 | --- | --- | --- |
 | [Registry main](https://github.com/OpenRGD/rgd-modules/commit/ceea2c90ab5d8511e1d54724f7056b7c84a5a52f) | `ceea2c90ab5d8511e1d54724f7056b7c84a5a52f` | Same tools tree as [Registry #11](https://github.com/OpenRGD/rgd-modules/pull/11) at `1cafe62fefb8d8b329479fee0cea5164caefd32c`. Reviews remain independent. |
-| [Core #90](https://github.com/OpenRGD/openrgd/pull/90) | `f3f0fde9ba684f04a0f44bedad927f7274b9db78` | Opt-in source-projection v0.2.0 on main `f658019b4c2a31b56303629ac1ae46762e68553c`. Preserve the existing Registry integration pin `b06d556291883006d530590a12663059c510184e`. |
+| [Core #90](https://github.com/OpenRGD/openrgd/pull/90) | `1d1dd2f4a8a3e9f28ada90943232cae03de122db` | Opt-in source-projection and build-provenance v0.2.0 on main `f658019b4c2a31b56303629ac1ae46762e68553c`. Preserve the existing Registry integration pin `b06d556291883006d530590a12663059c510184e`. |
 | [Manager main](https://github.com/OpenRGD/rgd-module-manager/commit/81839a48a9943288db1c515ff9301867b09fda79) | `81839a48a9943288db1c515ff9301867b09fda79` | Real discovery, planning and install grammar. No dependency on [#9](https://github.com/OpenRGD/rgd-module-manager/pull/9) or [#10](https://github.com/OpenRGD/rgd-module-manager/pull/10). |
 | [Visual](https://github.com/OpenRGD/rgd-visual-feedback/commit/b359add664a00ab738d571015a07066964ea30f0) | `b359add664a00ab738d571015a07066964ea30f0` | Historical R04 only. Independently rebuild the 24 selected files and two generated outputs. Preserve the 41,314-byte reference. |
 | [PERIPH](https://github.com/OpenRGD/rgd-periph/commit/7741790b65da1ebbd3ee1127162ab98bc89e4300) | `7741790b65da1ebbd3ee1127162ab98bc89e4300` | Both scripts excluded. The whole-tree limit remains in force. No service or device is started. |
@@ -107,24 +108,22 @@ The local result is diagnostic. Never accept a report as input authority.
 Check out the four upstream repositories at those exact commits under
 `.upstream/{core,manager,visual,periph}` as clean Git directories. This
 test builds only fixed examples. Test signatures, caches, controls, ledger
-events and receipts live in disposable directories.
+events and receipts live in disposable directories. Retain the five pinned
+packaging wheels in a separate directory named by `tools`. Include the sixth
+wheel, tomli, on Python 3.10. Install these same archives before the replay
+as shown in the [workflow](../.github/workflows/projected-admission.yml).
 
 ```bash
 set -euo pipefail
 export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 for mode in -IB -IBO; do
-  python "$mode" tests_projected/replay.py .upstream
+  python "$mode" tests_projected/replay.py .upstream "$tools"
 done
 git diff --exit-code HEAD -- registry rgd_registry
 ```
 
-## Next owner decision
+## Follow-up
 
-**MOD-DIST-01B.1 · Projected build provenance and authenticated preview**.
-Core EXT should version the build type and provenance review for selected
-Git inputs, generated outputs, recipe, complete build materials and toolchain,
-with the exact projection and wheel as explicit commitments. Preserve the
-whole-tree profile and refuse implicit conversion. Registry can then verify
-the attestation and builder role separation, bind the evidence to a candidate
-receipt, and test the signed preview through Manager with current withdrawal,
-revocation and recovery. No new installer, catalog, or authority follows.
+[MOD-DIST-01B.1](MOD-DIST-01B.1.md) records how a signed projected
+build reaches the existing Manager preview and the remaining conditions
+for independent production qualification.

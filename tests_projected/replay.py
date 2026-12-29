@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.check_projected_source import CORE, trusted_checkout, use_core
 
-if __name__ != "__main__" or len(sys.argv) != 2:
-    raise SystemExit("Run directly with Python -IB or -IBO and the directory of clean pinned upstreams")
+if __name__ != "__main__" or len(sys.argv) != 3:
+    raise SystemExit("Run directly with Python -IB or -IBO and the directory of clean pinned upstreams and the tool wheel directory")
+TOOLS = Path(sys.argv[2]).resolve(strict=True)
 UPSTREAM = Path(sys.argv[1]).resolve(strict=True)
 CORE_DIR = (UPSTREAM / "core").resolve(strict=True)
 CONTRACTS = CORE_DIR / "contracts"
@@ -33,6 +34,10 @@ sys.path.extend(str(CONTRACTS / name / "v0.1.0") for name in (
     "release-admission", "module-planning", "manager-service"))
 
 import author
+import projected_build as pb
+import projected_fixture as builder
+from admission import project_admission
+from ledger_contract import make_receipt
 import passive
 import projection as historical
 import reconcile as rc
@@ -44,12 +49,14 @@ from provenance import source_inventory, ProvenanceError
 from provenance_fixture import build_source_fixture, verification_inputs
 from rgd_module_manager import operation_contract
 from rgd_module_manager.legacy import LegacyReader, ManagerError
-from rgd_module_manager.planning import open_planning_session
+from rgd_module_manager.planning import PlanningSession, open_planning_session
+from rgd_module_manager.preview import refresh_preview
 from rgd_registry import core as legacy
 from test_catalog_preview import preview_metadata
 from test_release_ledger import CAT, control, fixture_policy, reserve_request
 from test_trusted_review import CatalogFixture, NAMESPACE
 from tools.project_catalog import project_catalog
+from tools.projected_reservation import reserve_projected
 from tools.projected_review import Selection, Submission, IntakeError, admit_for_review, review_source
 from tools.provenance_ledger_authority import provenance_reservation_authorizer
 from tools.release_ledger import CandidateLedger, LedgerError
@@ -64,6 +71,7 @@ build, git, commit = (harness[key] for key in ("build", "git", "commit"))
 pack = runpy.run_path(str(CONTRACTS / "publication-trust/v0.1.0/conformance.py"))["pack"]
 MODULE = "org.example.word-count"
 VERSION = "0.1.0"
+BUILD_PATH = f"build-reviews/{MODULE}/{VERSION}.json"
 TARGET = f"projections/{MODULE}/{VERSION}.json"
 
 
@@ -368,7 +376,7 @@ class ProjectedTests(unittest.TestCase):
 
     def test_positive_whole_tree_control_to_real_manager_preview(self):
         # Unmodified EXT-01B.3D control, separate identity and independent roles.
-        # Only the historical qualified fixture reaches the preview.
+        # This control uses only the historical whole-tree profile.
         fixture = build_source_fixture(self.work / "whole-tree")
         signed = verification_inputs(fixture)
         bundle = self.catalog.bundle(fixture["inputs"])
@@ -433,6 +441,229 @@ class ProjectedTests(unittest.TestCase):
             stopped = subprocess.run(cmd[:-1] + [wrong], capture_output=True, timeout=30)
             self.assertEqual(stopped.returncode, 2)
             self.assertIn(b"independently rebuilt", stopped.stderr)
+
+
+    def candidate(self, *, role=None, target=True, version=1, **options):
+        tools = builder.archives(TOOLS)
+        signed = builder.signed(self.submission.projection_raw, self.submission.wheel,
+                                tools, self.catalog.keys.get(role))
+        report = pb.verify_projected_build(
+            local_repository=self.owner.store, projection_raw=self.submission.projection_raw,
+            submitted_proposal_raw=self.bundle["submitted_proposal_raw"],
+            filename=self.submission.filename, wheel=self.submission.wheel, tool_wheels=tools, **signed)
+        targets = {TARGET: self.submission.projection_raw}
+        if target:
+            targets[BUILD_PATH] = encode(report)
+        bundle = self.signed(extra=targets, version=version, **options)
+        req = reserve_request(self.ledger.ledger_id, bundle["submitted_proposal_raw"], bundle["review_raw"])
+        return dict(owner=self.owner, submission=self.submission, request_raw=encode(req),
+                    namespace=NAMESPACE, cache_dir=self.cache, bootstrap=self.catalog.bootstrap,
+                    ledger=self.ledger, checkpoint_raw=self.start, tool_wheels=tools,
+                    timestamp_sha256=digest(bundle["metadata_files"]["timestamp.json"]), **bundle, **signed)
+
+    def preview(self, raw, version, prior=None, **options):
+        private = self.work / "manager"
+        private.mkdir(exist_ok=True)
+        return refresh_preview(
+            catalog_raw=raw, catalog_id=CAT, ledger_id=self.ledger.ledger_id,
+            cache_dir=private, metadata_base_url=BASE,
+            fetcher=MemoryMetadata(preview_metadata(self.catalog, raw, version, **options)),
+            bootstrap=self.catalog.bootstrap if prior is None else None, prior_raw=prior)
+
+    def project(self):
+        return project_catalog(self.ledger, {(MODULE, VERSION): self.inputs["manifest_raw"]})
+
+    def plan_inputs(self):
+        keys = [(MODULE, VERSION)]
+        return dict(host_raw=encode(pf.fixture_host()),
+                    policy_raw=encode(pf.fixture_policy(keys, ledger_id=self.ledger.ledger_id)),
+                    request_raw=encode(pf.fixture_request(keys)))
+
+    def test_projected_candidate_to_existing_manager(self):
+        args = self.candidate()
+        before = (legacy.REGISTRY_ROOT / "index.json").read_bytes()
+        original = subprocess.run
+
+        def git_read_only(cmd, **kwargs):
+            self.assertEqual(cmd[:3], ["git", "--no-replace-objects", "-C"])
+            self.assertIn(cmd[4], ("ls-tree", "cat-file"))
+            return original(cmd, **kwargs)
+
+        with patch.object(socket, "socket", side_effect=AssertionError("network")), \
+             patch.object(legacy, "install", side_effect=AssertionError("installation")), \
+             patch.object(subprocess, "run", side_effect=git_read_only):
+            receipt = reserve_projected(**args)
+            self.assertEqual(receipt["state_after"], "RESERVED_CANDIDATE")
+            self.assertEqual(receipt["event_sequence"], 1)
+            raw = self.project()
+            # The consumer has only the prior ABI, signed catalog and artifact.
+            with patch.object(pb, "verify_projected_build", side_effect=AssertionError("builder")), \
+                 patch.object(CandidateLedger, "_audit", side_effect=AssertionError("private ledger")):
+                view = self.preview(raw, 2)
+                self.assertEqual(view.catalog()["source"], "AUTHENTICATED_CATALOG_PREVIEW")
+                self.assertEqual(parse(raw)["schema_version"], "openrgd.catalog-preview.v0.1-candidate")
+                a = view.select(MODULE, VERSION)
+                self.assertEqual(a["reservation_receipt_sha256"], digest(encode(receipt)))
+                self.assertEqual(a["authority_context_sha256"], receipt["authority_context_sha256"])
+                self.assertEqual(a["attestation_sha256"], digest(args["attestation_raw"]))
+                self.assertEqual(a["builder_policy_sha256"], digest(args["policy_raw"]))
+                result = view.verify_artifact(MODULE, VERSION, self.submission.wheel)
+                self.assertIs(result["bytes_match"], True)
+                with self.assertRaises(AdmissionError):
+                    view.verify_artifact(MODULE, VERSION, self.submission.wheel + b"!")
+                session = PlanningSession(view)
+                self.assertEqual(session.status(MODULE, VERSION)["catalog_state"], "RESERVED_CANDIDATE")
+                plan = self.plan_inputs()
+                lock = session.plan(**plan)
+                self.assertEqual(parse(lock)["releases"][0]["artifact"]["sha256"], digest(self.submission.wheel))
+                self.assertIs(session.verify_lock(lock, **plan)["exact_recomputation_match"], True)
+                for obj in (a, view.catalog(), parse(lock)):
+                    for key in ("installable", "grants_authority"):
+                        self.assertIs(obj[key], False)
+                for key in ("host_compatibility_verified", "publication_committed",
+                            "runtime_evaluated", "package_dependencies_resolved"):
+                    self.assertIs(parse(lock)[key], False)
+                with self.assertRaises(operation_contract.Rejected):
+                    operation_contract.check("Plan", parse(lock))
+        self.assertEqual(before, (legacy.REGISTRY_ROOT / "index.json").read_bytes())
+        self.assertNotIn("rgd_org_example_word_count", sys.modules)
+
+    def test_projected_tombstones_restart_and_historical_retry(self):
+        args = self.candidate()
+        receipt = reserve_projected(**args)
+        original = self.project()
+        prior = self.preview(original, 2).retained_bytes
+        plan = self.plan_inputs()
+        scope = self.ledger.path, CAT, self.ledger.ledger_id
+        for revision, op, state in ((1, "WITHDRAW", "WITHDRAWN"), (2, "REVOKE", "REVOKED")):
+            req, notice = control(parse(args["request_raw"]), op, revision)
+            # Separate, explicitly test-only disposition authority.
+            CandidateLedger(*scope, authorizer=fixture_policy).apply(
+                encode(req), args["submitted_proposal_raw"], notice)
+            cp = self.ledger.checkpoint()
+            self.ledger = CandidateLedger(*scope, minimum_checkpoint=cp)
+            raw = self.project()
+            view = self.preview(raw, 2 + revision, prior)
+            prior = view.retained_bytes
+            session = PlanningSession(view)
+            self.assertEqual(session.status(MODULE, VERSION)["catalog_state"], state)
+            self.assertEqual(parse(original)["entries"][0]["admission"], parse(raw)["entries"][0]["admission"])
+            with self.assertRaisesRegex(AdmissionError, "RELEASE_NOT_SELECTABLE"):
+                view.select(MODULE, VERSION)
+            with self.assertRaisesRegex(PlanningError, "RELEASE_" + state):
+                session.plan(**plan)
+            retry = dict(args, ledger=self.ledger, bootstrap=None)
+            self.assertEqual(reserve_projected(**retry), receipt)
+            for change in (dict(attestation_raw=b"other"), dict(tool_wheels={}),
+                           dict(owner=replace(self.owner, git_commit="a"*40))):
+                with self.assertRaisesRegex(LedgerError, "PROJECTED_RETRY_MISMATCH"):
+                    reserve_projected(**dict(retry, **change))
+            self.assertEqual(cp, self.ledger.checkpoint())
+        with self.assertRaisesRegex(AdmissionError, "CATALOG_CHECKPOINT_ROLLBACK"):
+            self.preview(original, 5, prior)
+
+
+    def test_only_builder_with_separate_key_can_reserve(self):
+        for role in ("root", "timestamp", "snapshot", "targets", "publisher"):
+            private = self.work / role
+            private.mkdir()
+            args = self.candidate(role=role)
+            with self.subTest(role=role), self.assertRaisesRegex(LedgerError, "BUILDER_ROLE_KEY_REUSE"):
+                reserve_projected(**dict(args, cache_dir=private))
+            self.assertEqual(self.ledger.checkpoint(), self.start)
+
+    def test_missing_or_different_signed_build_target_is_atomic(self):
+        # The second signer and policy are individually valid for these
+        # exact bytes. Only one invocation was reviewed by Registry.
+        args = self.candidate(target=False)
+        with self.assertRaisesRegex(LedgerError, "PROJECTED_REVIEW_REJECTED"):
+            reserve_projected(**args)
+        self.assertEqual(self.ledger.checkpoint(), self.start)
+        args = dict(self.candidate(version=2), bootstrap=None)
+        other = builder.signed(self.submission.projection_raw, self.submission.wheel, args["tool_wheels"])
+        with self.assertRaisesRegex(LedgerError, "PROJECTED_REVIEW_REJECTED"):
+            reserve_projected(**dict(args, **other))
+        self.assertEqual(self.ledger.checkpoint(), self.start)
+        # Reuse the protected cache after rejection. A correct submission can
+        # reserve exactly once, with no reset or re-bootstrap.
+        self.assertEqual(reserve_projected(**args)["event_sequence"], 1)
+
+    def test_projected_writer_replays_all_inputs_before_writing(self):
+        args = self.candidate()
+        changed = dict(args["tool_wheels"])
+        changed[next(iter(changed))] += b"!"
+        for changes, reason in (
+                (dict(attestation_raw=b"{}"), "PROJECTED_BUILD_REJECTED"),
+                (dict(tool_wheels=changed), "PROJECTED_BUILD_REJECTED"),
+                (dict(submission=replace(self.submission, wheel=b"x")), "PROJECTED_BUILD_REJECTED"),
+                (dict(submission=replace(self.submission, projection_raw=b"{}")), "PROJECTED_BUILD_REJECTED"),
+                (dict(owner=replace(self.owner, rebuilt_wheel=b"x")), "PROJECTED_REVIEW_REJECTED"),
+                (dict(timestamp_sha256=digest(b"wrong")), "PROJECTED_REVIEW_REJECTED")):
+            with self.subTest(key=next(iter(changes))), self.assertRaisesRegex(LedgerError, reason):
+                reserve_projected(**dict(args, **changes))
+            self.assertEqual(self.ledger.checkpoint(), self.start)
+            self.assertFalse(any(self.cache.iterdir()))
+        req, notice = control(parse(args["request_raw"]), "REVOKE", 1)
+        with self.assertRaisesRegex(LedgerError, "PROJECTED_RESERVATION_SCOPE_ONLY"):
+            reserve_projected(**dict(args, request_raw=encode(req), review_raw=notice))
+        self.assertEqual(self.ledger.checkpoint(), self.start)
+
+    def test_stale_review_cannot_write_after_an_unrelated_event(self):
+        args = self.candidate()
+        other = build_source_fixture(self.work / "other")
+        bundle = self.catalog.bundle(other["inputs"])
+        p, e = bundle["submitted_proposal_raw"], bundle["review_raw"]
+        req = reserve_request(self.ledger.ledger_id, p, e)
+        writer = CandidateLedger(self.ledger.path, CAT, self.ledger.ledger_id, authorizer=fixture_policy)
+        writer.apply(encode(req), p, e)
+        fresh = self.ledger.checkpoint()
+        with self.assertRaisesRegex(LedgerError, "PROJECTED_REVIEW_REJECTED") as stopped:
+            reserve_projected(**args)
+        self.assertEqual(str(stopped.exception.__cause__), "LEDGER_VIEW_MISMATCH")
+        self.assertEqual(self.ledger.checkpoint(), fresh)
+        updated = dict(args, checkpoint_raw=fresh, bootstrap=None)
+        receipt = reserve_projected(**updated)
+        self.assertEqual(receipt["event_sequence"], 2)
+        self.assertEqual(receipt["previous_event_sha256"], parse(fresh)["event_sha256"])
+
+    def test_mixed_or_rebound_authority_rejected_even_with_recomputed_receipt(self):
+        args = self.candidate()
+        original = reserve_projected(**args)
+        with self.ledger._transaction(False) as db:
+            raw = db.execute("SELECT authority_raw FROM release_events WHERE seq=1").fetchone()[0]
+        self.assertEqual(digest(raw), original["authority_context_sha256"])
+        c = parse(raw)
+        self.assertEqual(c["profile"], pb.CONTEXT)
+        self.assertEqual(c["build_review_target_sha256"], digest(encode(c["provenance_review"])))
+        intake = c["tuf_review_context"]
+        for changes in (dict(profile="TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
+                        dict(builder_key_separation_verified=False),
+                        dict(build_review_target_sha256=digest(b"different report")),
+                        dict(tuf_review_context=dict(intake, projection_sha256=digest(b"other"))),
+                        dict(tuf_review_context=dict(intake, ledger_checkpoint_sha256=digest(b"other"))),
+                        dict(tuf_review_context=dict(intake, projection_target=BUILD_PATH)),
+                        dict(tuf_review_context=dict(intake, timestamp_version=False)),
+                        dict(tuf_review_context=dict(intake, trusted_root_sha256="")),
+                        dict(tuf_review_context=dict(intake, generated_outputs=5)),
+                        dict(tuf_review_context=dict(intake, grants_authority=True))):
+            context = encode(dict(c, **changes))
+            receipt = make_receipt(parse(args["request_raw"]), args["request_raw"], context, 1, None, None)
+            with self.subTest(key=next(iter(changes))), self.assertRaises(AdmissionError):
+                project_admission(manifest_raw=self.inputs["manifest_raw"],
+                                  proposal_raw=args["submitted_proposal_raw"], review_raw=args["review_raw"],
+                                  receipt_raw=encode(receipt), authority_raw=context)
+
+    def test_manager_requires_direct_authenticated_preview_on_projected_key(self):
+        reserve_projected(**self.candidate())
+        raw = self.project()
+        for field in ("bad_signer", "expired", "delegated", "missing"):
+            with self.subTest(field=field), self.assertRaises(AdmissionError):
+                private = self.work / field
+                private.mkdir()
+                refresh_preview(catalog_raw=raw, catalog_id=CAT, ledger_id=self.ledger.ledger_id,
+                                cache_dir=private, metadata_base_url=BASE,
+                                fetcher=MemoryMetadata(preview_metadata(self.catalog, raw, 2, **{field: True})),
+                                bootstrap=self.catalog.bootstrap, prior_raw=None)
 
 
 class ExternalControls(unittest.TestCase):

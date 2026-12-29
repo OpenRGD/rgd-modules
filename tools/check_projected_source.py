@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 
-CORE = "f3f0fde9ba684f04a0f44bedad927f7274b9db78"
+CORE = "1d1dd2f4a8a3e9f28ada90943232cae03de122db"
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -25,7 +25,8 @@ def use_core(path):
     contracts = path / "contracts"
     families = ("module-publication", "publication-trust", "build-provenance",
                 "release-ledger", "source-projection")
-    sys.path[:0] = [str(ROOT), str(contracts / "source-projection/v0.2.0")] + [
+    sys.path[:0] = [str(ROOT), str(contracts / "source-projection/v0.2.0"),
+                    str(contracts / "build-provenance/v0.2.0")] + [
         str(contracts / name / "v0.1.0") for name in families
     ]
 
