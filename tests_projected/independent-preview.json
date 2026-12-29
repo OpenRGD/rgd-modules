@@ -1,0 +1,245 @@
+{
+  "host": {
+    "architecture": "x86_64",
+    "grants_authority": false,
+    "host_id": "io.example.lab",
+    "os": "linux",
+    "python_version": "3.12.0",
+    "schema_version": "openrgd.manager-host-context.v0.1-candidate",
+    "supported_wheel_tags": [
+      "py3-none-any"
+    ]
+  },
+  "lock_sha256": "sha256:9aca1cc93f0994d9208373b9a0b2cd8e418a322b743430570773ddfd3f00eddb",
+  "policy": {
+    "allow_preview_planning": true,
+    "allowed_releases": [
+      {
+        "module_id": "io.example.sample-gaps",
+        "module_version": "0.1.0"
+      }
+    ],
+    "catalog_id": "io.example.offline-catalog",
+    "grants_authority": false,
+    "host_id": "io.example.lab",
+    "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+    "max_modules": 1,
+    "policy_id": "io.example.read-only",
+    "policy_version": "0.1.0",
+    "schema_version": "openrgd.module-planning-policy.v0.1-candidate"
+  },
+  "receipt_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416",
+  "request": {
+    "grants_authority": false,
+    "roots": [
+      {
+        "module_id": "io.example.sample-gaps",
+        "module_version": "0.1.0"
+      }
+    ],
+    "schema_version": "openrgd.module-plan-request.v0.1-candidate"
+  },
+  "source_commit": "d8382a50f95a25a5281f223ef78f440eb2214dbe",
+  "source_projection_sha256": "sha256:397b4f420473c60efbecb94c67f24abb31ced75724d487f473393bfda1357b44",
+  "views": [
+    {
+      "catalog": {
+        "catalog_id": "io.example.offline-catalog",
+        "checkpoint": {
+          "catalog_id": "io.example.offline-catalog",
+          "event_sequence": 1,
+          "event_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416",
+          "grants_authority": false,
+          "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+          "legacy_catalog_sha256": "sha256:ccdb47241bbf9c09cd06b6acbe0f02f0761676a976e9fb1fac715f3bcee6fee3",
+          "schema_version": "openrgd.release-ledger-checkpoint.v0.1-candidate"
+        },
+        "entries": [
+          {
+            "admission": {
+              "admission_profile": "VERIFIED_WHEEL_REVIEW_PREVIEW",
+              "artifact": {
+                "artifact_kind": "python_wheel",
+                "filename": "rgd_io_example_sample_gaps-0.1.0-py3-none-any.whl",
+                "media_type": "application/zip",
+                "platform_profile": "py3-none-any",
+                "sha256": "sha256:c8308065634bd5bb6470deb9d029c5d29ebaf66bdc241b234a762961e1a832af",
+                "size_bytes": 5271,
+                "slot_id": "wheel"
+              },
+              "attestation_sha256": "sha256:ca6aa54a4ad1da120c88a6b05c7ae65b98bf252d3b61e187468126d97253a227",
+              "authority_context_sha256": "sha256:ef7c5a22fc27b9b289f2e97304e93737de58874707c284c704a86de324040755",
+              "builder_policy_sha256": "sha256:034f6d59fa81b1ca2e813b0d8af91a8b98bf13d39c79c0b367db75230d6d391d",
+              "catalog_id": "io.example.offline-catalog",
+              "dependencies": [],
+              "dependency_resolution_verified": false,
+              "display_name": "Report timestamp gaps of at least two nominal periods in an ordered trace",
+              "functional_roles": [
+                "observability"
+              ],
+              "grants_authority": false,
+              "host_compatibility_verified": false,
+              "inspection_sha256": "sha256:f457be793d49978aec1c08525cf8d45b4b97da21e414dececd4f8a53c04b166c",
+              "installable": false,
+              "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+              "manifest_sha256": "sha256:cffa4e799efa6979e9775989b619a5b8ef5d08c786f41ec68b53cf0ed910e088",
+              "module_id": "io.example.sample-gaps",
+              "module_version": "0.1.0",
+              "proposal_sha256": "sha256:f9e7d5a72eb45fbccb7b24599e9ba6535ce604fa354474f42dead44e70b96fc8",
+              "provenance_review_sha256": "sha256:b064352c0f4b58c37d54954b1cb76eddb323e89c8feb9aec80b0f06b59f608ed",
+              "publication_committed": false,
+              "registry_review_sha256": "sha256:334190b0f3873511a2564de44621567c446ddf09e1240fc7bceb3d52e589a655",
+              "reservation_event_sequence": 1,
+              "reservation_receipt_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416",
+              "runtime_evaluated": false,
+              "schema_version": "openrgd.release-admission-preview.v0.1-candidate"
+            },
+            "release_revision": 1,
+            "state": "RESERVED_CANDIDATE",
+            "state_event_sequence": 1,
+            "state_receipt_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416"
+          }
+        ],
+        "grants_authority": false,
+        "installable": false,
+        "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+        "publication_committed": false,
+        "schema_version": "openrgd.catalog-preview.v0.1-candidate"
+      },
+      "sha256": "sha256:a199aadba0dc258bc89c83ac6e2687ae6406d369bf9b2a426950a21a417decfd"
+    },
+    {
+      "catalog": {
+        "catalog_id": "io.example.offline-catalog",
+        "checkpoint": {
+          "catalog_id": "io.example.offline-catalog",
+          "event_sequence": 2,
+          "event_sha256": "sha256:c79e5b1810384595bd0835328499d8b95a0c9e7e5a51af576497d2ea0458b971",
+          "grants_authority": false,
+          "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+          "legacy_catalog_sha256": "sha256:ccdb47241bbf9c09cd06b6acbe0f02f0761676a976e9fb1fac715f3bcee6fee3",
+          "schema_version": "openrgd.release-ledger-checkpoint.v0.1-candidate"
+        },
+        "entries": [
+          {
+            "admission": {
+              "admission_profile": "VERIFIED_WHEEL_REVIEW_PREVIEW",
+              "artifact": {
+                "artifact_kind": "python_wheel",
+                "filename": "rgd_io_example_sample_gaps-0.1.0-py3-none-any.whl",
+                "media_type": "application/zip",
+                "platform_profile": "py3-none-any",
+                "sha256": "sha256:c8308065634bd5bb6470deb9d029c5d29ebaf66bdc241b234a762961e1a832af",
+                "size_bytes": 5271,
+                "slot_id": "wheel"
+              },
+              "attestation_sha256": "sha256:ca6aa54a4ad1da120c88a6b05c7ae65b98bf252d3b61e187468126d97253a227",
+              "authority_context_sha256": "sha256:ef7c5a22fc27b9b289f2e97304e93737de58874707c284c704a86de324040755",
+              "builder_policy_sha256": "sha256:034f6d59fa81b1ca2e813b0d8af91a8b98bf13d39c79c0b367db75230d6d391d",
+              "catalog_id": "io.example.offline-catalog",
+              "dependencies": [],
+              "dependency_resolution_verified": false,
+              "display_name": "Report timestamp gaps of at least two nominal periods in an ordered trace",
+              "functional_roles": [
+                "observability"
+              ],
+              "grants_authority": false,
+              "host_compatibility_verified": false,
+              "inspection_sha256": "sha256:f457be793d49978aec1c08525cf8d45b4b97da21e414dececd4f8a53c04b166c",
+              "installable": false,
+              "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+              "manifest_sha256": "sha256:cffa4e799efa6979e9775989b619a5b8ef5d08c786f41ec68b53cf0ed910e088",
+              "module_id": "io.example.sample-gaps",
+              "module_version": "0.1.0",
+              "proposal_sha256": "sha256:f9e7d5a72eb45fbccb7b24599e9ba6535ce604fa354474f42dead44e70b96fc8",
+              "provenance_review_sha256": "sha256:b064352c0f4b58c37d54954b1cb76eddb323e89c8feb9aec80b0f06b59f608ed",
+              "publication_committed": false,
+              "registry_review_sha256": "sha256:334190b0f3873511a2564de44621567c446ddf09e1240fc7bceb3d52e589a655",
+              "reservation_event_sequence": 1,
+              "reservation_receipt_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416",
+              "runtime_evaluated": false,
+              "schema_version": "openrgd.release-admission-preview.v0.1-candidate"
+            },
+            "release_revision": 2,
+            "state": "WITHDRAWN",
+            "state_event_sequence": 2,
+            "state_receipt_sha256": "sha256:c79e5b1810384595bd0835328499d8b95a0c9e7e5a51af576497d2ea0458b971"
+          }
+        ],
+        "grants_authority": false,
+        "installable": false,
+        "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+        "publication_committed": false,
+        "schema_version": "openrgd.catalog-preview.v0.1-candidate"
+      },
+      "sha256": "sha256:e42e51fa0f0111d851fe94d8a323d5c8186c4537b2790bdad1c12935652c2d0e"
+    },
+    {
+      "catalog": {
+        "catalog_id": "io.example.offline-catalog",
+        "checkpoint": {
+          "catalog_id": "io.example.offline-catalog",
+          "event_sequence": 3,
+          "event_sha256": "sha256:39efebe52c9256f4f3a58e900ea1f74295dabf578a365cefd34828e68196fa3a",
+          "grants_authority": false,
+          "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+          "legacy_catalog_sha256": "sha256:ccdb47241bbf9c09cd06b6acbe0f02f0761676a976e9fb1fac715f3bcee6fee3",
+          "schema_version": "openrgd.release-ledger-checkpoint.v0.1-candidate"
+        },
+        "entries": [
+          {
+            "admission": {
+              "admission_profile": "VERIFIED_WHEEL_REVIEW_PREVIEW",
+              "artifact": {
+                "artifact_kind": "python_wheel",
+                "filename": "rgd_io_example_sample_gaps-0.1.0-py3-none-any.whl",
+                "media_type": "application/zip",
+                "platform_profile": "py3-none-any",
+                "sha256": "sha256:c8308065634bd5bb6470deb9d029c5d29ebaf66bdc241b234a762961e1a832af",
+                "size_bytes": 5271,
+                "slot_id": "wheel"
+              },
+              "attestation_sha256": "sha256:ca6aa54a4ad1da120c88a6b05c7ae65b98bf252d3b61e187468126d97253a227",
+              "authority_context_sha256": "sha256:ef7c5a22fc27b9b289f2e97304e93737de58874707c284c704a86de324040755",
+              "builder_policy_sha256": "sha256:034f6d59fa81b1ca2e813b0d8af91a8b98bf13d39c79c0b367db75230d6d391d",
+              "catalog_id": "io.example.offline-catalog",
+              "dependencies": [],
+              "dependency_resolution_verified": false,
+              "display_name": "Report timestamp gaps of at least two nominal periods in an ordered trace",
+              "functional_roles": [
+                "observability"
+              ],
+              "grants_authority": false,
+              "host_compatibility_verified": false,
+              "inspection_sha256": "sha256:f457be793d49978aec1c08525cf8d45b4b97da21e414dececd4f8a53c04b166c",
+              "installable": false,
+              "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+              "manifest_sha256": "sha256:cffa4e799efa6979e9775989b619a5b8ef5d08c786f41ec68b53cf0ed910e088",
+              "module_id": "io.example.sample-gaps",
+              "module_version": "0.1.0",
+              "proposal_sha256": "sha256:f9e7d5a72eb45fbccb7b24599e9ba6535ce604fa354474f42dead44e70b96fc8",
+              "provenance_review_sha256": "sha256:b064352c0f4b58c37d54954b1cb76eddb323e89c8feb9aec80b0f06b59f608ed",
+              "publication_committed": false,
+              "registry_review_sha256": "sha256:334190b0f3873511a2564de44621567c446ddf09e1240fc7bceb3d52e589a655",
+              "reservation_event_sequence": 1,
+              "reservation_receipt_sha256": "sha256:5008726703a69aa699829434100ff073ae568ba1945c9757ed2f1d2433010416",
+              "runtime_evaluated": false,
+              "schema_version": "openrgd.release-admission-preview.v0.1-candidate"
+            },
+            "release_revision": 3,
+            "state": "REVOKED",
+            "state_event_sequence": 3,
+            "state_receipt_sha256": "sha256:39efebe52c9256f4f3a58e900ea1f74295dabf578a365cefd34828e68196fa3a"
+          }
+        ],
+        "grants_authority": false,
+        "installable": false,
+        "ledger_id": "c42e938e-9841-4ba0-99cd-bee4bc27292a",
+        "publication_committed": false,
+        "schema_version": "openrgd.catalog-preview.v0.1-candidate"
+      },
+      "sha256": "sha256:8b76d8b37cd5e0119d1a212e6e6b347c74b5890bef23a88f1dde07be912d75f7"
+    }
+  ],
+  "wheel_sha256": "sha256:c8308065634bd5bb6470deb9d029c5d29ebaf66bdc241b234a762961e1a832af"
+}

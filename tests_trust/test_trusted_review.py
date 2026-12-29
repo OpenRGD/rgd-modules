@@ -41,7 +41,7 @@ class CatalogFixture:
                bad_publisher_signature=False,bad_registry_signature=False,
                shared_key=False,bypass=False,overlap=False,wrong_scope=False,
                expired=False,wrong_report=False,missing_review=False,
-               missing_proposal=False,nested=False):
+               missing_proposal=False,nested=False,extra_targets=None):
         proposal=proposal_for(inputs)
         report=inspect_wheel(**inputs,submitted_proposal_raw=proposal)
         review=review_target(report,NAMESPACE,"WITHDRAWN" if withdraw else "REVIEWED_CANDIDATE")
@@ -58,6 +58,10 @@ class CatalogFixture:
             roles["other-matching"]=DelegatedRole("other-matching",[key.keyid],1,False,paths=[scope])
         delegates=Delegations({key.keyid:key},roles=roles)
         top_targets={} if missing_review else {rp:TargetFile.from_data(rp,review_raw)}
+        for path, data in (extra_targets or {}).items():
+            if path in top_targets:
+                raise ValueError("Duplicate fixture target")
+            top_targets[path] = TargetFile.from_data(path, data)
         if bypass:top_targets[pp]=TargetFile.from_data(pp,proposal)
         parent=Targets(version=version,expires=self.expiry,targets=top_targets,
                        delegations=None if omit_delegation else delegates)

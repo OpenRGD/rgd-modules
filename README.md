@@ -34,6 +34,14 @@ python3 -m tools.generate_index --check
 
 The tool validates the existing descriptor/index schemas and registry checks, rejects malformed layouts, and writes only the local index after successful validation. CI requires exact index reproduction. It does not approve, fetch or install a release, verify publisher trust, or grant any permission. Submit both the descriptor and generated index through review; no automatic publication. Existing v0.1 installs still use the pinned snapshot. A future manifest-to-release generator and authenticated snapshot protocol need separate reviewed changes.
 
+## Reviewing third-party Python modules
+
+[MOD-DIST-01B](docs/MOD-DIST-01B.md) describes the two-file author workflow,
+the independent source and wheel comparison, and the authenticated Registry
+review. [MOD-DIST-01B.1](docs/MOD-DIST-01B.1.md) adds an offline signed build,
+candidate reservation and authenticated Manager preview. The installation
+catalog is unchanged.
+
 ## Offline discovery (no install / no execution)
 
 ```bash
