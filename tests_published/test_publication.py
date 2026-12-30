@@ -25,14 +25,14 @@ POLICY = b"Registry offline wheel test policy v1"
 
 
 def prepare(ledger, manifests, floor, release_key, inputs, signed, cache, catalog, *,
-            extra=None, projection_raw=None, version=2, **options):
+            extra=None, projection_raw=None, version=2, release_policy_raw=POLICY, **options):
     pair = validate_pair(*floor, CAT, ledger.ledger_id)
     rid = str(uuid4())
-    raw = approval_bytes(pair, *release_key, rid, digest(POLICY))
+    raw = approval_bytes(pair, *release_key, rid, digest(release_policy_raw))
     targets = {**(extra or {}), approval_path(rid): raw}
     files = catalog.bundle(inputs, version, extra_targets=targets, **options)["metadata_files"]
     return dict(ledger=ledger, manifests=manifests, prior=floor, approval_raw=raw,
-                release_policy_raw=POLICY, inputs=inputs, policy_raw=signed["policy_raw"],
+                release_policy_raw=release_policy_raw, inputs=inputs, policy_raw=signed["policy_raw"],
                 attestation_raw=signed["attestation_raw"], projection_raw=projection_raw,
                 metadata_files=files, timestamp_sha256=digest(files["timestamp.json"]), cache_dir=cache)
 
