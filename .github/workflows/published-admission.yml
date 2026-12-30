@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: 549d802b2bbdccb3083eaa8b279f75ae3efdb014
+          ref: 02bd19f56d0244f942b43afa643cba6525296631
           path: .upstream/targets
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -63,19 +63,25 @@ jobs:
         if: matrix.python == '3.12'
         with:
           repository: OpenRGD/rgd-cognition
-          ref: 59a121392aef9a141bdbce15a785bf4e4933b714
+          ref: e05e3dc6766ea2c68d8de6b951859485f1b13d84
           path: .upstream/cognition
           persist-credentials: false
       - name: Check source pins and preserve release and runtime inputs
         run: |
-          test "$(git -C .upstream/targets rev-parse HEAD)" = 549d802b2bbdccb3083eaa8b279f75ae3efdb014
-          for name in module-publication publication-trust; do
+          test "$(git -C .upstream/targets rev-parse HEAD)" = 02bd19f56d0244f942b43afa643cba6525296631
+          for name in module-publication publication-trust build-provenance source-projection; do
             diff -qr ".upstream/core/contracts/$name/v0.1.0" ".upstream/targets/contracts/$name/v0.1.0"
           done
           test "$(git -C .upstream/core rev-parse HEAD)" = a6829a7341213568519210a4ebfd3ae0a0f14f02
           test "$(git -C .upstream/manager rev-parse HEAD)" = 227b19719f72ebdc485ffe4bdfee38da1dc689af
           git diff --check "${{ github.event.pull_request.base.sha }}" HEAD
           git diff --exit-code bf649b1ef93639019f19882a556bcfb5c5031ca4 HEAD -- registry rgd_registry tools/release_ledger.py tools/projected_reservation.py tools/catalog_preview_client.py
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        id: foundation
+        if: matrix.python == '3.12'
+        with:
+          python-version: '3.10.22'
+          update-environment: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: ${{ matrix.python }}
@@ -100,7 +106,8 @@ jobs:
           python -m pip install --only-binary=:all: --no-deps --require-hashes -r "$trust/review-tools.cp312.lock"
           PYTHONPATH="$PWD/.upstream/core/contracts/module-publication/v0.1.0" \
             python -B "$trust/reviews/prepare.py" "$RUNNER_TEMP/proofs"
-          bash tests_published/prepare_producers.sh .upstream/periph .upstream/cognition "$RUNNER_TEMP/candidates"
+          bash tests_published/prepare_producers.sh .upstream/periph .upstream/cognition "$RUNNER_TEMP/candidates" \
+            "${{ steps.foundation.outputs.python-path }}" "$RUNNER_TEMP/tool-wheels"
       - name: Offline admission and recovery on real wheels
         env:
           PIP_NO_INDEX: '1'
@@ -123,10 +130,15 @@ jobs:
           done
           if [[ "${{ matrix.python }}" == '3.12' ]]; then
             r04="$PWD/.upstream/r04/contracts/source-projection/v0.3.0"
-            export PYTHONPATH="$r04:$PWD/.upstream/targets/contracts/publication-trust/v0.3.0:$PYTHONPATH"
+            build="$PWD/.upstream/targets/contracts/build-provenance/v0.3.0"
+            work="$RUNNER_TEMP/candidates"
+            export PYTHONPATH="$build:$r04:$PWD/.upstream/targets/contracts/publication-trust/v0.3.0:$PYTHONPATH"
             for mode in -B -BO; do
               python "$mode" tests_published/producers.py .upstream/periph "$RUNNER_TEMP/candidates" \
                 "$RUNNER_TEMP/proofs" "$r04" .upstream/cognition
+              python "$mode" "$build/conformance.py" .upstream/cognition "$work/reference$mode"
+              python "$mode" tests_published/foundation.py "$work/observed" .upstream/cognition \
+                "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs"
             done
           fi
           python -m tools.generate_index --check
