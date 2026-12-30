@@ -42,12 +42,33 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: bc9126e4a1f6b3db5a44429b807c7d71c9e067c9
+          ref: 549d802b2bbdccb3083eaa8b279f75ae3efdb014
           path: .upstream/targets
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.python == '3.12'
+        with:
+          repository: OpenRGD/openrgd
+          ref: 32fd3c2ac5d7766c9871ba10ed938806a41717f1
+          path: .upstream/r04
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.python == '3.12'
+        with:
+          repository: OpenRGD/rgd-periph
+          ref: 7741790b65da1ebbd3ee1127162ab98bc89e4300
+          path: .upstream/periph
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.python == '3.12'
+        with:
+          repository: OpenRGD/rgd-cognition
+          ref: 59a121392aef9a141bdbce15a785bf4e4933b714
+          path: .upstream/cognition
           persist-credentials: false
       - name: Check source pins and preserve release and runtime inputs
         run: |
-          test "$(git -C .upstream/targets rev-parse HEAD)" = bc9126e4a1f6b3db5a44429b807c7d71c9e067c9
+          test "$(git -C .upstream/targets rev-parse HEAD)" = 549d802b2bbdccb3083eaa8b279f75ae3efdb014
           for name in module-publication publication-trust; do
             diff -qr ".upstream/core/contracts/$name/v0.1.0" ".upstream/targets/contracts/$name/v0.1.0"
           done
@@ -71,6 +92,15 @@ jobs:
             build==1.3.0 pyproject-hooks==1.2.0 packaging==25.0 setuptools==80.9.0 wheel==0.45.1 \
             'tomli==2.2.1; python_version < "3.11"'
           python -m pip install --no-index --no-deps --force-reinstall "$RUNNER_TEMP"/tool-wheels/*.whl
+      - name: Prepare pinned producer and public dependency evidence
+        if: matrix.python == '3.12'
+        run: |
+          test "$(git -C .upstream/r04 rev-parse HEAD)" = 32fd3c2ac5d7766c9871ba10ed938806a41717f1
+          trust="$PWD/.upstream/targets/contracts/publication-trust/v0.3.0"
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r "$trust/review-tools.cp312.lock"
+          PYTHONPATH="$PWD/.upstream/core/contracts/module-publication/v0.1.0" \
+            python -B "$trust/reviews/prepare.py" "$RUNNER_TEMP/proofs"
+          bash tests_published/prepare_producers.sh .upstream/periph .upstream/cognition "$RUNNER_TEMP/candidates"
       - name: Offline admission and recovery on real wheels
         env:
           PIP_NO_INDEX: '1'
@@ -91,4 +121,12 @@ jobs:
             python "$mode" -m unittest discover -s tests_published -v
             python "$mode" tests_published/projected.py "$RUNNER_TEMP/tool-wheels" .upstream/manager .upstream/core
           done
+          if [[ "${{ matrix.python }}" == '3.12' ]]; then
+            r04="$PWD/.upstream/r04/contracts/source-projection/v0.3.0"
+            export PYTHONPATH="$r04:$PWD/.upstream/targets/contracts/publication-trust/v0.3.0:$PYTHONPATH"
+            for mode in -B -BO; do
+              python "$mode" tests_published/producers.py .upstream/periph "$RUNNER_TEMP/candidates" \
+                "$RUNNER_TEMP/proofs" "$r04" .upstream/cognition
+            done
+          fi
           python -m tools.generate_index --check

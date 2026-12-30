@@ -20,10 +20,10 @@ from trust_fixture import build_fixture
 OWNER = b"Registry test owner, target policy v1"
 
 
-def source(root):
+def source(root, requirement="packaging==25.0"):
     inputs = build_fixture(root)
     path = Path(root) / "producer/pyproject.toml"
-    extra = 'requires-python = ">=3.10"\ndependencies = ["packaging==25.0"]\n'
+    extra = f'requires-python = ">=3.10"\ndependencies = ["{requirement}"]\n'
     path.write_text(path.read_text().replace("[project]\n", "[project]\n" + extra))
     return inputs
 
