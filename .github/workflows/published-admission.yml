@@ -40,9 +40,16 @@ jobs:
           path: .upstream/manager
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.python == '3.12'
+        with:
+          repository: OpenRGD/rgd-module-manager
+          ref: 06cf7e7976e820d025a095ea3e5fbc5beb52e1a1
+          path: .upstream/manager17
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: 02bd19f56d0244f942b43afa643cba6525296631
+          ref: a1066436aec8e2efc3dc328261d2fb3052c77329
           path: .upstream/targets
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -63,15 +70,17 @@ jobs:
         if: matrix.python == '3.12'
         with:
           repository: OpenRGD/rgd-cognition
-          ref: e05e3dc6766ea2c68d8de6b951859485f1b13d84
+          ref: c0a1f4aea9db3a890079e2c3b3014c50870d33ad
           path: .upstream/cognition
           persist-credentials: false
       - name: Check source pins and preserve release and runtime inputs
         run: |
-          test "$(git -C .upstream/targets rev-parse HEAD)" = 02bd19f56d0244f942b43afa643cba6525296631
+          test "$(git -C .upstream/targets rev-parse HEAD)" = a1066436aec8e2efc3dc328261d2fb3052c77329
           for name in module-publication publication-trust build-provenance source-projection; do
             diff -qr ".upstream/core/contracts/$name/v0.1.0" ".upstream/targets/contracts/$name/v0.1.0"
           done
+          diff -qr .upstream/core/contracts/release-admission/v0.1.0/schemas .upstream/targets/contracts/release-admission/v0.1.0/schemas
+          cmp .upstream/core/contracts/release-admission/v0.1.0/catalog_contract.py .upstream/targets/contracts/release-admission/v0.1.0/catalog_contract.py
           test "$(git -C .upstream/core rev-parse HEAD)" = a6829a7341213568519210a4ebfd3ae0a0f14f02
           test "$(git -C .upstream/manager rev-parse HEAD)" = 227b19719f72ebdc485ffe4bdfee38da1dc689af
           git diff --check "${{ github.event.pull_request.base.sha }}" HEAD
@@ -101,6 +110,7 @@ jobs:
       - name: Prepare pinned producer and public dependency evidence
         if: matrix.python == '3.12'
         run: |
+          test "$(git -C .upstream/manager17 rev-parse HEAD)" = 06cf7e7976e820d025a095ea3e5fbc5beb52e1a1
           test "$(git -C .upstream/r04 rev-parse HEAD)" = 32fd3c2ac5d7766c9871ba10ed938806a41717f1
           trust="$PWD/.upstream/targets/contracts/publication-trust/v0.3.0"
           python -m pip install --only-binary=:all: --no-deps --require-hashes -r "$trust/review-tools.cp312.lock"
@@ -117,7 +127,7 @@ jobs:
           set -euo pipefail
           c="$PWD/.upstream/core/contracts"
           export RGD_TOOL_WHEELS="$RUNNER_TEMP/tool-wheels"
-          export PYTHONPATH="$PWD/.upstream/targets/contracts/publication-trust/v0.2.0:$PWD:$PWD/tests_admission:$PWD/tests_trust:$PWD/tests_ledger"
+          export PYTHONPATH="$PWD/.upstream/targets/contracts/release-admission/v0.1.0:$PWD/.upstream/targets/contracts/publication-trust/v0.2.0:$PWD:$PWD/tests_admission:$PWD/tests_trust:$PWD/tests_ledger"
           for name in module-publication publication-trust release-ledger release-admission build-provenance source-projection; do
             export PYTHONPATH="$PYTHONPATH:$c/$name/v0.1.0"
           done
@@ -139,6 +149,9 @@ jobs:
               python "$mode" "$build/conformance.py" .upstream/cognition "$work/reference$mode"
               python "$mode" tests_published/foundation.py "$work/observed" .upstream/cognition \
                 "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs"
+              python "$mode" tests_published/reservation.py "$work/observed" .upstream/cognition \
+                "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs" \
+                .upstream/manager17 .upstream/core
             done
           fi
           python -m tools.generate_index --check

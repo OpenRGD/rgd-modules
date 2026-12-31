@@ -29,7 +29,10 @@ jobs:
       - name: Verify independent pin and protected catalog/runtime
         run: |
           test "$(git -C .upstream/core rev-parse HEAD)" = fb9ac5e34c0bfe082bb33f4d8346f881b871a620
-          git diff --exit-code 04bdcd5e3aeaea56204534870ec3aa0d76556e37 HEAD -- registry rgd_registry tools/review_publication.py tools/review_trusted_candidate.py
+          git diff --exit-code 04bdcd5e3aeaea56204534870ec3aa0d76556e37 HEAD -- registry rgd_registry tools/review_publication.py
+          # D.4D extracts the shared offline TUF verifier. Keep both revisions pinned.
+          test "$(git rev-parse 233be366d52582c56aa928185bcd20608482be00:tools/review_trusted_candidate.py)" = 1138f64b324224f5233b6972768ce5ed53ebd38b
+          test "$(git rev-parse HEAD:tools/review_trusted_candidate.py)" = d53f3175e7eb786dba926173e4f6dfdc9127702e
           git diff --check 04bdcd5e3aeaea56204534870ec3aa0d76556e37 HEAD
       - name: Install test-only direct dependencies
         run: python -m pip install jsonschema==4.23.0 packaging==25.0 build==1.3.0 setuptools==80.9.0 wheel==0.45.1 tuf==7.0.1 'securesystemslib[crypto]==1.6.0'

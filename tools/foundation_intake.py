@@ -20,8 +20,8 @@ from wheel_inspection import read_archive, read_headers
 
 # Owner review pins. A C.1 report never selects its repository, target or trust roots.
 SOURCE = {"repository_uri": "https://github.com/OpenRGD/rgd-cognition",
-          "git_commit": "e05e3dc6766ea2c68d8de6b951859485f1b13d84"}
-TREE = "81b496907f64523a0e35fce5e5a31cd359f938f1"
+          "git_commit": "c0a1f4aea9db3a890079e2c3b3014c50870d33ad"}
+TREE = "f2447527452fb8e441817d56e071e44e9e2cfea0"
 PYTHON = "3.10.22"
 ROOT = "rgd_cognition-0.1.0a1-py3-none-any.whl"
 LOCK = "sha256:3980049dc0024fcb32edfc1fa4674e04b1181002e4dc744d3c2cb95da326a67f"
@@ -109,12 +109,8 @@ def _inputs(report, repo, reference, tools):
                 tool_wheels=archives, handoff=encode({k: digest(v) for k, v in files.items()})), files
 
 
-def review(report, repo, reference, tools, proofs, *, builder=None):
-    """Diagnostic without a builder. Any requested signature check is mandatory.
-
-    builder = (policy bytes, independent policy digest, DSSE bytes,
-               protected current TUF cache, owner-selected publisher namespace).
-    """
+def checked_inputs(report, repo, reference, tools, proofs):
+    """Owner intake before any CLI proposal. Caller must still authenticate the build and proofs."""
     args, files = _inputs(report, repo, reference, tools)
     materials, raw = build.review(**args)
     doc, evidence = parse(materials), parse(raw)
@@ -128,7 +124,18 @@ def review(report, repo, reference, tools, proofs, *, builder=None):
     lock = origin.project_lock(ROOT, args["wheel"], args["producer_lock"])
     target = TargetReview(PYTHON, lock, wheels, raw, evidence["source_license_sha256"])
     candidate = ProducerTarget(target, args["producer_lock"], bundles)
-    reasons = ["CLI_EXT_MAPPING_REQUIRED", "SUPPORTED_RESERVATION_REQUIRED", "REGISTRY_APPROVAL_REQUIRED"]
+    return args, materials, candidate, pins
+
+
+def review(report, repo, reference, tools, proofs, *, builder=None):
+    """Diagnostic without a builder. Any requested signature check is mandatory.
+
+    builder = (policy bytes, independent policy digest, DSSE bytes,
+               protected current TUF cache, owner-selected publisher namespace).
+    """
+    args, materials, candidate, pins = checked_inputs(report, repo, reference, tools, proofs)
+    doc = parse(materials)
+    reasons = ["CLI_EXT_MAPPING_REQUIRED", "AUTHENTICATED_RESERVATION_REQUIRED", "REGISTRY_APPROVAL_REQUIRED"]
     signed = None
     if builder is not None:
         policy, pin, envelope, cache, namespace = builder

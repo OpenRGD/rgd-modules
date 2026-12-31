@@ -7,7 +7,7 @@ work="$3"
 python310="$4"
 archives="$5"
 test "$(git -C "$periph" rev-parse HEAD)" = 7741790b65da1ebbd3ee1127162ab98bc89e4300
-test "$(git -C "$cog" rev-parse HEAD)" = e05e3dc6766ea2c68d8de6b951859485f1b13d84
+test "$(git -C "$cog" rev-parse HEAD)" = c0a1f4aea9db3a890079e2c3b3014c50870d33ad
 mkdir -p "$work/periph" "$work/cognition"
 git -C "$periph" archive HEAD | tar -xf - -C "$work/periph"
 git -C "$cog" archive HEAD | tar -xf - -C "$work/cognition"

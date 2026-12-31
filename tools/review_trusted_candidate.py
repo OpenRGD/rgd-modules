@@ -104,6 +104,36 @@ def review_trusted_candidate(*, manifest_raw, descriptor_bytes, artifact_bytes,
              "INVALID_PRIOR_COMMITMENT")
         need(prior_proposal_sha256==report["proposal_sha256"],"RELEASE_KEY_CONTENT_CONFLICT")
 
+    snapshot, timestamp = _verify_targets(expected, actual, submitted_proposal_raw, review_raw,
+                                           metadata_files, cache_dir, bootstrap)
+    return {
+        "review_status":"REVIEWED_CANDIDATE_ONLY",
+        "namespace":namespace,
+        "publisher_delegation_verified":True,
+        "registry_review_target_verified":True,
+        "tuf_snapshot_version":snapshot.version,
+        "tuf_timestamp_version":timestamp.version,
+        "proposal_sha256":report["proposal_sha256"],
+        "inspection":report,
+        "local_prior_commitment_matched":prior_proposal_sha256 is not None,
+        "global_release_uniqueness_verified":False,
+        "source_commit_verified":False,
+        "build_provenance_verified":False,
+        "publisher_legal_identity_verified":False,
+        "registry_publication_committed":False,
+        "installable":False,
+        "grants_authority":False,
+    }
+
+
+def _verify_targets(expected, actual, submitted_proposal_raw, review_raw, metadata_files, cache_dir, bootstrap,
+                    *, cli_mapping=None):
+    """Shared offline TUF step after independent profile-specific inspection.
+
+    Only internal callers provide the regenerated review. A CLI mapping needs
+    its own direct publisher commitment in the very same delegation.
+    """
+    namespace = expected["publisher_namespace"]
     # Independent registry target is authenticated below, not trusted from JSON.
     module,version=expected["module_id"],expected["module_version"]
     role_name="publisher-"+namespace
@@ -166,9 +196,16 @@ def review_trusted_candidate(*, manifest_raw, descriptor_bytes, artifact_bytes,
         need(all(role.is_delegated_path(path) for path in delegated.targets),
              "PUBLISHER_TARGET_OUTSIDE_SCOPE")
         verify_target_bytes(delegated.targets[proposal_path],submitted_proposal_raw)
+        if cli_mapping is not None:
+            from cli_distribution import mapping_target
+            mapping_path = mapping_target(module, version)
+            need(mapping_path not in top.targets and
+                 [k for k, d in delegations.roles.items() if d.is_delegated_path(mapping_path)] == [role_name],
+                 "CLI_MAPPING_DELEGATION")
+            verify_target_bytes(delegated.targets.get(mapping_path), cli_mapping)
         verify_target_bytes(top.targets[review_path],review_raw)
         # Withdrawal is an authenticated denial; never treat an old review as current.
-        withdrawn=review_target(report,namespace,"WITHDRAWN")
+        withdrawn=dict(expected,disposition="WITHDRAWN")
         if encode_proposal(actual)==encode_proposal(withdrawn):
             raise TrustError("REGISTRY_REVIEW_WITHDRAWN")
         need(encode_proposal(actual)==encode_proposal(expected),"REGISTRY_REVIEW_BINDING_MISMATCH")
@@ -177,21 +214,4 @@ def review_trusted_candidate(*, manifest_raw, descriptor_bytes, artifact_bytes,
     except (RepositoryError,DownloadError,OSError,ValueError,TypeError,KeyError) as e:
         raise TrustError("TUF_VERIFICATION_REJECTED") from e
 
-    return {
-        "review_status":"REVIEWED_CANDIDATE_ONLY",
-        "namespace":namespace,
-        "publisher_delegation_verified":True,
-        "registry_review_target_verified":True,
-        "tuf_snapshot_version":snapshot.version,
-        "tuf_timestamp_version":timestamp.version,
-        "proposal_sha256":report["proposal_sha256"],
-        "inspection":report,
-        "local_prior_commitment_matched":prior_proposal_sha256 is not None,
-        "global_release_uniqueness_verified":False,
-        "source_commit_verified":False,
-        "build_provenance_verified":False,
-        "publisher_legal_identity_verified":False,
-        "registry_publication_committed":False,
-        "installable":False,
-        "grants_authority":False,
-    }
+    return snapshot, timestamp
