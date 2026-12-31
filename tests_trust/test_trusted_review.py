@@ -41,10 +41,16 @@ class CatalogFixture:
                bad_publisher_signature=False,bad_registry_signature=False,
                shared_key=False,bypass=False,overlap=False,wrong_scope=False,
                expired=False,wrong_report=False,missing_review=False,
-               missing_proposal=False,nested=False,extra_targets=None):
-        proposal=proposal_for(inputs)
-        report=inspect_wheel(**inputs,submitted_proposal_raw=proposal)
-        review=review_target(report,NAMESPACE,"WITHDRAWN" if withdraw else "REVIEWED_CANDIDATE")
+               missing_proposal=False,nested=False,extra_targets=None,cli=None):
+        if cli is None:
+            proposal=proposal_for(inputs)
+            report=inspect_wheel(**inputs,submitted_proposal_raw=proposal)
+            review=review_target(report,NAMESPACE,"WITHDRAWN" if withdraw else "REVIEWED_CANDIDATE")
+        else:
+            proposal, review_raw, mapping = cli
+            report = review = parse(review_raw)
+            if withdraw:
+                review["disposition"] = "WITHDRAWN"
         if wrong_report:review["inspection_sha256"]="sha256:"+"f"*64
         review_raw=encode_proposal(review)
         pp=f"proposals/{report['module_id']}/{report['module_version']}.json"
@@ -70,6 +76,9 @@ class CatalogFixture:
         else:sub=None
         child=Targets(version=version,expires=self.expiry,
                       targets={} if missing_proposal else {pp:TargetFile.from_data(pp,proposal)},delegations=sub)
+        if cli is not None and mapping is not None:
+            path = f"proposals/{report['module_id']}/cli-{report['module_version']}.json"
+            child.targets[path] = TargetFile.from_data(path, mapping)
         parent_raw=sign(parent,self.keys["publisher"] if bad_registry_signature else self.keys["targets"])
         child_raw=sign(child,self.keys["other"] if bad_publisher_signature else pk)
         snap=Snapshot(version=version,expires=self.expiry,meta={

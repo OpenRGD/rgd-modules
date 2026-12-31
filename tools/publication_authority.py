@@ -26,6 +26,8 @@ def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attes
     """
     try:
         ctx = parse(first["authority_raw"])
+        need(ctx["profile"] in (projected_build.CONTEXT, "TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
+             "PUBLICATION_PROFILE_UNSUPPORTED")
         review = parse(first["evidence_raw"])
         tuf = ctx["tuf_review_context"]
         report = ctx["provenance_review"]
