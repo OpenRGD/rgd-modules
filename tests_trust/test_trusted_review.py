@@ -41,7 +41,7 @@ class CatalogFixture:
                bad_publisher_signature=False,bad_registry_signature=False,
                shared_key=False,bypass=False,overlap=False,wrong_scope=False,
                expired=False,wrong_report=False,missing_review=False,
-               missing_proposal=False,nested=False,extra_targets=None,cli=None):
+               missing_proposal=False,nested=False,extra_targets=None,cli=None,publisher_targets=None):
         if cli is None:
             proposal=proposal_for(inputs)
             report=inspect_wheel(**inputs,submitted_proposal_raw=proposal)
@@ -79,6 +79,10 @@ class CatalogFixture:
         if cli is not None and mapping is not None:
             path = f"proposals/{report['module_id']}/cli-{report['module_version']}.json"
             child.targets[path] = TargetFile.from_data(path, mapping)
+        for path, data in (publisher_targets or {}).items():
+            if path in child.targets:
+                raise ValueError("Duplicate delegated fixture target")
+            child.targets[path] = TargetFile.from_data(path, data)
         parent_raw=sign(parent,self.keys["publisher"] if bad_registry_signature else self.keys["targets"])
         child_raw=sign(child,self.keys["other"] if bad_publisher_signature else pk)
         snap=Snapshot(version=version,expires=self.expiry,meta={

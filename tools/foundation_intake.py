@@ -135,7 +135,8 @@ def review(report, repo, reference, tools, proofs, *, builder=None):
     """
     args, materials, candidate, pins = checked_inputs(report, repo, reference, tools, proofs)
     doc = parse(materials)
-    reasons = ["CLI_EXT_MAPPING_REQUIRED", "AUTHENTICATED_RESERVATION_REQUIRED", "REGISTRY_APPROVAL_REQUIRED"]
+    reasons = ["CLI_EXT_MAPPING_REQUIRED", "AUTHENTICATED_RESERVATION_REQUIRED",
+               "PRODUCER_RELEASE_APPROVAL_REQUIRED", "REGISTRY_APPROVAL_REQUIRED"]
     signed = None
     if builder is not None:
         policy, pin, envelope, cache, namespace = builder
