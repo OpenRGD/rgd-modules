@@ -8,6 +8,7 @@ on:
       - 'tests_ledger/**'
       - 'tests_trust/**'
       - 'docs/MOD-DIST-01D.1.md'
+      - 'docs/MOD-DIST-01D.4E.md'
       - '.github/workflows/published-admission.yml'
 
 permissions:
@@ -149,9 +150,11 @@ jobs:
               python "$mode" "$build/conformance.py" .upstream/cognition "$work/reference$mode"
               python "$mode" tests_published/foundation.py "$work/observed" .upstream/cognition \
                 "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs"
-              python "$mode" tests_published/reservation.py "$work/observed" .upstream/cognition \
-                "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs" \
-                .upstream/manager17 .upstream/core
+              for scenario in reservation cli_approval; do
+                python "$mode" "tests_published/$scenario.py" "$work/observed" .upstream/cognition \
+                  "$work/reference$mode"/rgd_cognition-*.whl "$work/tools" "$RUNNER_TEMP/proofs" \
+                  .upstream/manager17 .upstream/core
+              done
             done
           fi
           python -m tools.generate_index --check

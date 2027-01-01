@@ -63,6 +63,8 @@ class Foundation(unittest.TestCase):
         self.assertFalse(signed["builder_review"]["build_execution_independently_verified"])
         self.assertFalse(signed["publication_committed"] or signed["producer_admitted"])
         self.assertIn("CLI_EXT_MAPPING_REQUIRED", signed["reasons"])
+        self.assertIn("PRODUCER_RELEASE_APPROVAL_REQUIRED", signed["reasons"])
+        self.assertIn("REGISTRY_APPROVAL_REQUIRED", signed["reasons"])
         admission = parse(self.prior)["entries"][0]["admission"]
         with self.assertRaisesRegex(AdmissionError, "ARTIFACT_BYTES_MISMATCH"):
             verify_preview_artifact(admission, REFERENCE.read_bytes())

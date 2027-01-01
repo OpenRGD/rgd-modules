@@ -37,18 +37,19 @@ MAPPING = cli.mapping_target(*KEY)
 BUILD = "build-reviews/" + SUFFIX + ".json"
 
 
-class Reservation(unittest.TestCase):
+class ReservationCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         inputs, materials, candidate, pins = intake.checked_inputs(*ARGS)
-        cls.materials, cls.pins = materials, pins
+        cls.materials, cls.pins, cls.candidate = materials, pins, candidate
         manifest, descriptors = cli.declare(
             module_id=KEY[0], module_version=KEY[1], display_name="Test CLI", functional_roles=["cognition"],
             extension_kind="example.cli", package_name="rgd-cognition", package_version="0.1.0a1", dependencies=[])
         proposal, binding = cli.prepare(manifest, descriptors, inputs["wheel"], materials)
         cls.base = dict(inputs=inputs, manifest_raw=manifest, descriptor_bytes=descriptors,
                         binding_raw=binding, proofs=candidate.proofs)
-        cls.standard = cls.prepare(CryptoSigner.generate_ed25519())
+        cls.builder = CryptoSigner.generate_ed25519()
+        cls.standard = cls.prepare(cls.builder)
         if cls.standard[1]["submitted_proposal_raw"] != proposal:
             raise RuntimeError("Proposal drift")
 
@@ -90,6 +91,30 @@ class Reservation(unittest.TestCase):
                     manifests={}, bootstrap=self.catalog.bootstrap, cache_dir=Path(tempfile.mkdtemp(dir=self.root)),
                     **inputs, **bundle)
 
+    def manager_view(self, raw, metadata, version, *, state="RESERVED_CANDIDATE", receipt=None):
+        consumer = self.root / "consumer"
+        first = not consumer.exists()
+        consumer.mkdir(mode=0o700, exist_ok=True)
+        folder = consumer / "bundle"
+        folder.mkdir(mode=0o700)
+        files = {"catalog.json": raw[0], "published.json": raw[1]}
+        if first:
+            files["root.json"] = self.catalog.bootstrap
+        for name in ("timestamp.json", f"{version}.snapshot.json", f"{version}.targets.json"):
+            files[name.removeprefix(f"{version}.")] = metadata[name]
+        for name, value in files.items():
+            (folder / name).write_bytes(value)
+            (folder / name).chmod(0o600)
+        for action in ("bootstrap" if first else "refresh", "restart"):
+            if action == "restart":
+                shutil.rmtree(folder)
+            subprocess.run([sys.executable, "-IBO" if sys.flags.optimize else "-IB",
+                            Path(__file__).with_name("cli_consumer.py").resolve(), MANAGER, CORE, action,
+                            state, digest(encode(receipt)) if receipt else "-"],
+                           cwd=consumer, check=True, timeout=30)
+
+
+class Reservation(ReservationCase):
     def rejected(self, args):
         with self.assertRaises(LedgerError):
             reserve_cli(**args)
@@ -118,21 +143,7 @@ class Reservation(unittest.TestCase):
         # input bundle before restart. No credentials or ledger path are passed.
         metadata = self.catalog.bundle(None, version=2, cli=(args["submitted_proposal_raw"], args["review_raw"],
                                        args["binding_raw"]), extra_targets={PREVIEW: raw[0], TARGET: raw[1]})
-        consumer = Path(tempfile.mkdtemp(dir=self.root))
-        folder = consumer / "bundle"
-        folder.mkdir(mode=0o700)
-        files = {"root.json": self.catalog.bootstrap, "catalog.json": raw[0], "published.json": raw[1]}
-        for name in ("timestamp.json", "2.snapshot.json", "2.targets.json"):
-            files[name.removeprefix("2.")] = metadata["metadata_files"][name]
-        for name, value in files.items():
-            (folder / name).write_bytes(value)
-            (folder / name).chmod(0o600)
-        for action in ("bootstrap", "restart"):
-            if action == "restart":
-                shutil.rmtree(folder)
-            subprocess.run([sys.executable, "-IBO" if sys.flags.optimize else "-IB",
-                            Path(__file__).with_name("cli_consumer.py").resolve(), MANAGER, CORE, action],
-                           cwd=consumer, check=True, timeout=30)
+        self.manager_view(raw, metadata["metadata_files"], 2)
 
     def test_signed_review_does_not_authorize_publication(self):
         args = self.args()

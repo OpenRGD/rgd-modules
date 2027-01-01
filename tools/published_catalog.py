@@ -114,7 +114,8 @@ def publish(ledger, manifests, *, prior, approval_raw, release_policy_raw, times
         seq = admission["reservation_event_sequence"]
         first = db.execute("SELECT * FROM release_events WHERE seq=?", (seq,)).fetchone()
         stamp, targets = verify_approval(
-            first, admission, approval_raw, inputs=deepcopy(inputs), policy_raw=policy_raw,
+            first, admission, approval_raw, release_policy_raw=release_policy_raw,
+            inputs=deepcopy(inputs), policy_raw=policy_raw,
             attestation_raw=attestation_raw, projection_raw=projection_raw,
             metadata_files=deepcopy(metadata_files), timestamp_sha256=timestamp_sha256, cache_dir=cache_dir)
         raw = receipt_bytes(approval_raw, stamp, targets)

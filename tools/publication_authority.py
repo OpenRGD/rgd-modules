@@ -17,16 +17,17 @@ def approval_path(request_id):
 
 
 def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attestation_raw,
-                    projection_raw, metadata_files, timestamp_sha256, cache_dir):
+                    projection_raw, metadata_files, timestamp_sha256, cache_dir, release_policy_raw=None):
     """Owner-provisioned policy, pin and existing private review cache. No bootstrap.
 
-    Source membership and independent comparison were verified at reservation.
+    The standalone CLI additionally replays source, build and target evidence.
     Reopen that exact trusted context, verify signature and wheel again, and
     require a later, authenticated decision with the same trust root.
     """
     try:
         ctx = parse(first["authority_raw"])
-        need(ctx["profile"] in (projected_build.CONTEXT, "TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
+        standalone = ctx["profile"] == "TUF_AND_ON_DEMAND_CLI_V01_CANDIDATE"
+        need(standalone or ctx["profile"] in (projected_build.CONTEXT, "TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
              "PUBLICATION_PROFILE_UNSUPPORTED")
         review = parse(first["evidence_raw"])
         tuf = ctx["tuf_review_context"]
@@ -38,23 +39,30 @@ def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attes
         need(type(policy_raw) is bytes and type(attestation_raw) is bytes
              and digest(policy_raw) == admission["builder_policy_sha256"]
              and digest(attestation_raw) == admission["attestation_sha256"], "PUBLICATION_PROOF_DRIFT")
-        verify_preview_artifact(admission, inputs["artifact_bytes"][admission["artifact"]["slot_id"]])
-        projected = ctx["profile"] == projected_build.CONTEXT
-        policy = (projected_build if projected else provenance).policy_from_bytes(policy_raw)
-        _, payload = provenance.verify_envelope(attestation_raw, policy)
-        need(key(policy) == key(admission) and digest(payload) == report["statement_sha256"]
-             and digest(bytes.fromhex(policy["builder_public_key"])) == report["builder_public_key_sha256"],
-             "PUBLICATION_STATEMENT")
-        need(set(inputs) == {"manifest_raw", "descriptor_bytes", "artifact_bytes", "source_claim", "filename"},
-             "PUBLICATION_INPUT_SET")
         need(digest((cache / "root.json").read_bytes()) == tuf["trusted_root_sha256"], "PUBLICATION_ROOT")
-        trust = review_trusted_candidate(
-            **inputs, submitted_proposal_raw=first["proposal_raw"], review_raw=first["evidence_raw"],
-            namespace=review["publisher_namespace"], metadata_files=metadata_files,
-            cache_dir=cache, bootstrap=None, prior_proposal_sha256=admission["proposal_sha256"])
-        need(trust["tuf_timestamp_version"] > tuf["timestamp_version"]
-             and trust["tuf_snapshot_version"] > tuf["snapshot_version"]
-             and digest(encode(trust["inspection"])) == admission["inspection_sha256"]
+        projected = ctx["profile"] == projected_build.CONTEXT
+        if standalone:
+            from tools.cli_publication import verify_cli_approval
+            snapshot, timestamp = verify_cli_approval(
+                first, admission, approval_raw, release_policy_raw, inputs=inputs, policy_raw=policy_raw,
+                attestation_raw=attestation_raw, metadata_files=metadata_files, cache=cache)
+            policy = parse(policy_raw)
+        else:
+            verify_preview_artifact(admission, inputs["artifact_bytes"][admission["artifact"]["slot_id"]])
+            policy = (projected_build if projected else provenance).policy_from_bytes(policy_raw)
+            _, payload = provenance.verify_envelope(attestation_raw, policy)
+            need(key(policy) == key(admission) and digest(payload) == report["statement_sha256"]
+                 and digest(bytes.fromhex(policy["builder_public_key"])) == report["builder_public_key_sha256"],
+                 "PUBLICATION_STATEMENT")
+            need(set(inputs) == {"manifest_raw", "descriptor_bytes", "artifact_bytes", "source_claim", "filename"},
+                 "PUBLICATION_INPUT_SET")
+            trust = review_trusted_candidate(
+                **inputs, submitted_proposal_raw=first["proposal_raw"], review_raw=first["evidence_raw"],
+                namespace=review["publisher_namespace"], metadata_files=metadata_files,
+                cache_dir=cache, bootstrap=None, prior_proposal_sha256=admission["proposal_sha256"])
+            need(digest(encode(trust["inspection"])) == admission["inspection_sha256"], "PUBLICATION_INSPECTION")
+            snapshot, timestamp = trust["tuf_snapshot_version"], trust["tuf_timestamp_version"]
+        need(timestamp > tuf["timestamp_version"] and snapshot > tuf["snapshot_version"]
              and (cache / "timestamp.json").read_bytes() == stamp
              and digest((cache / "root.json").read_bytes()) == tuf["trusted_root_sha256"],
              "PUBLICATION_REVIEW_VIEW")
@@ -72,5 +80,5 @@ def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attes
         return stamp, (cache / "targets.json").read_bytes()
     except AdmissionError:
         raise
-    except (RepositoryError, OSError, TypeError, KeyError, ValueError, AttributeError) as exc:
+    except (RepositoryError, OSError, TypeError, KeyError, ValueError, AttributeError, ImportError, IndexError) as exc:
         raise AdmissionError("PUBLICATION_APPROVAL_REJECTED") from exc
