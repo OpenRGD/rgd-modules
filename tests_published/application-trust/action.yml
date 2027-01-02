@@ -42,6 +42,7 @@ runs:
         "$py" -B "$other/review_annotated_doc_origin.py" "$APP_ORIGIN"
         "$py" -B "$build/applications/prepare_source_trust.py" "$build/applications/profile-9-source-selection.json" \
           sha256:edec3b7661bf58c9b7e509bd193cda4289ac816cf68430e7f89777bbda8c19d9 "$APP_SOURCE_REPOS"
+        "$py" -B "$repo/tests_published/application_index.py"
         "$py" -B "$repo/tests_published/application_source_resolution.py"
         EMIT_APPLICATION_PAIR=1 "$py" -B "$repo/tests_published/paired_provenance.py"
     - name: Reserve, publish, withdraw and revoke only in a temporary ledger

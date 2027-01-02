@@ -1,7 +1,7 @@
 name: MOD-DIST-01D.4M application publication
 on:
   pull_request:
-    paths: ['tools/application_publication.py', 'tools/publication_authority.py', 'tools/published_catalog.py', 'tests_published/application_publication.py', 'docs/MOD-DIST-01D.4M.md', 'tools/application_provenance_review.py', 'tests_published/paired_provenance.py', 'tests_published/application-trust/**', 'docs/MOD-DIST-01D.4L.md', 'tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-provenance.yml', 'tools/application_owner_approval.py']
+    paths: ['tests_published/application_index.py', 'tests_published/profile9-index-pins.json', 'tools/application_publication.py', 'tools/publication_authority.py', 'tools/published_catalog.py', 'tests_published/application_publication.py', 'docs/MOD-DIST-01D.4M.md', 'tools/application_provenance_review.py', 'tests_published/paired_provenance.py', 'tests_published/application-trust/**', 'docs/MOD-DIST-01D.4L.md', 'tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-provenance.yml', 'tools/application_owner_approval.py']
 permissions:
   contents: read
 jobs:

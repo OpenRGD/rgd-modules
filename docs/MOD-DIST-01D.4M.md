@@ -25,3 +25,7 @@ The operator controls the selection, exact private ledger, retained checkpoint, 
 The workflow signs only org.example.profile with test keys. It exercises missing or inconsistent role commitments, proof drift, idempotency, exact offline publication, authenticated readback, both terminal controls and restart. The control authorizer is the existing ledger test fixture. The public test inputs for Manager stay in the temporary runner workspace. Only the earlier unsigned review artifacts are uploaded.
 
 The org.openrgd.profile proposal, operational namespace, builder identities, seven owner dispositions, held document, trusted installation receipt and interactive runtime remain on hold. Historical publisher coverage is unchanged.
+
+### Replaying changing public index observations
+
+The original source decision commits to complete PyPI JSON responses. In the 4M run only Typer's top-level last_serial changed from 46008225 (Core #108 artifact 18468075809) to 46140532 (#109 artifact 18473057798). The conformance input adapter verifies the live wheel and non-yanked status first. For each of the seven releases it then restores the selected historical serial in memory and requires the exact original full-response SHA-256. A lower counter, ambiguous field or any other changed byte fails. Current responses stay untouched and both digests are logged on a counter change. No production verifier, prior selection or owner decision pin is changed.
