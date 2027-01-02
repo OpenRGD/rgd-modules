@@ -1,13 +1,13 @@
-name: MOD-DIST application source resolution
+name: PROFILE-01F.2D authenticated application owner review
 on:
   pull_request:
-    paths: ['tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-admission.yml']
+    paths: ['tools/application_intake.py', 'tools/application_owner_approval.py', 'tests_published/application_owner_approval.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-admission.yml']
 permissions:
   contents: read
 jobs:
   application:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,4 +46,19 @@ jobs:
         with:
           name: application-source-resolution-candidate
           path: ${{ runner.temp }}/application-source-resolution/
+          retention-days: 7
+      - name: Authenticate exact owner choices with the existing TUF roles
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: tuf==7.0.1
+          export PYTHONPATH="$APP_PATH:$PWD:$PWD/tests_trust"
+          export APP_EVIDENCE="$APP_WORK/closure-evidence.json"
+          export APP_SOURCE_REPOS="$RUNNER_TEMP/application-sources"
+          export APP_SOURCE_REPORT="$RUNNER_TEMP/application-source-resolution"
+          export APP_OWNER_REPORT="$RUNNER_TEMP/application-owner-review"
+          python -B tests_published/application_owner_approval.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-owner-review-candidate
+          path: ${{ runner.temp }}/application-owner-review/
           retention-days: 7
