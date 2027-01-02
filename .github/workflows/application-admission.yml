@@ -1,0 +1,33 @@
+name: MOD-DIST-01D.4K application intake
+on:
+  pull_request:
+    paths: ['tools/application_intake.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-admission.yml']
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: OpenRGD/openrgd
+          ref: eb1a7437914a35112aa2241717e23f497c01bf52
+          path: .inputs/core4k
+          persist-credentials: false
+      - uses: ./.inputs/core4k/contracts/build-provenance/v0.3.0/applications
+      - name: Check the real two-root candidate offline in normal and optimized Python
+        env:
+          PIP_NO_INDEX: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$APP_PATH:$PWD"
+          export APP_EVIDENCE="$APP_WORK/closure-evidence.json"
+          python -B "$APP_REPO/tools/editor_closure_candidate.py" "$APP_WORK"
+          for mode in -B -BO; do
+            python "$mode" tests_published/application_intake.py
+          done
