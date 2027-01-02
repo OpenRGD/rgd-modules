@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 
 import application_admission as core
+import application_index
 import application_source_trust as source
 from proposal import digest, parse
 from tools import application_source_resolution as resolution
@@ -26,7 +27,7 @@ class ApplicationSourceResolution(unittest.TestCase):
         rows=source.selection(raw,resolution.SOURCE_SELECTION)["sources"]
         cls.inputs=dict(source_selection_raw=raw,
             repositories={r["filename"]:SOURCE/r["filename"]/"repo" for r in rows},
-            index_observations={r["filename"]:(SOURCE/r["filename"]/"index.json").read_bytes() for r in rows},
+            index_observations=application_index.observations(rows, SOURCE, WORK/"wheelhouse"),
             materials=(WORK/"materials.json").read_bytes(),
             intake_inputs=dict(selection_raw=(base/"profile-9.json").read_bytes(),
                 producer=(WORK.parent/"profile-producer-candidate/producer-evidence.json").read_bytes(),

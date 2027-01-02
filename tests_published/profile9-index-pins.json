@@ -1,0 +1,30 @@
+{
+  "markdown_it_py-4.2.0-py3-none-any.whl": [
+    45214848,
+    "sha256:961788550dab5acb7a3e1ab70d274a22142887a30351c1b830b0d49029f4baeb"
+  ],
+  "mdurl-0.1.2-py3-none-any.whl": [
+    14755633,
+    "sha256:c7baac0b363d92cf55f1f3a313f4bb0564bff27343e6a0a4e9d7ff03afc8a6c7"
+  ],
+  "pygments-2.20.0-py3-none-any.whl": [
+    45536075,
+    "sha256:13ae928d9e54889c6d607a8a83d09c80ecd878d7c048f88f5ee10c5c55dfea81"
+  ],
+  "rich-15.0.0-py3-none-any.whl": [
+    36031239,
+    "sha256:455015cb0b237a24819d91236152ad0e71b2be39a83cbe6afa0e29ea8aafa550"
+  ],
+  "shellingham-1.5.4-py2.py3-none-any.whl": [
+    22680281,
+    "sha256:9381443cd6295d50fc7f7bd34a457243b0f3a54732cde45b0fc2d0994b61f3af"
+  ],
+  "tomli-2.2.1-py3-none-any.whl": [
+    41929294,
+    "sha256:92bd1dec31ee5ecbaf3be63be43bb823759aa9af623d1278512953e3c42ec759"
+  ],
+  "typer-0.26.3-py3-none-any.whl": [
+    46008225,
+    "sha256:535550a9fe70b868122d4732c5456707e18c9bd00cb52ec655e60427b6fb4257"
+  ]
+}

@@ -5,15 +5,16 @@ writer remains published_catalog.publish. The reviewer supplies local inputs.
 """
 from dataclasses import dataclass
 
-from tuf.api.metadata import Snapshot, Targets, Timestamp
+from tuf.api.metadata import Targets
 from catalog_contract import key, need, select_preview, verify_preview_artifact
 from ledger_contract import checked as check_ledger
 import cli_distribution as cli
 import cli_runtime_profile as runtime
-from proposal import MAX_METADATA, digest, encode_proposal as encode, parse
+from proposal import digest, encode_proposal as encode, parse
 from published_release import approval_bytes
 from target_evidence import release_policy
 from tools.cli_reservation import Selection, review_cli
+from tools.publication_authority import _cached_bytes, producer_path, verify_cache_floor
 from tools.review_trusted_candidate import _verify_targets, cached_metadata, verify_target_bytes
 
 
@@ -34,11 +35,6 @@ class ProfiledCliEvidence(CliEvidence):
     """The owner pins a separately reviewed declaration for this exact release."""
     profile_raw: bytes
     profile_sha256: str
-
-
-def producer_path(module_id, module_version):
-    """Separate from the proposal and cli- mapping, within the same delegation."""
-    return f"proposals/{module_id}/publish-{module_version}.json"
 
 
 def _replay(first, admission, evidence, policy_raw, attestation_raw):
@@ -101,13 +97,6 @@ def prepare_cli_approval(ledger, manifests, *, prior, request_id, inputs, policy
         return policy, approval_bytes(pair, *release, request_id, digest(policy))
 
 
-def _cached_bytes(cache, role):
-    with (cache / (role + ".json")).open("rb") as stream:
-        raw = stream.read(MAX_METADATA + 1)
-    need(0 < len(raw) <= MAX_METADATA, "CLI_METADATA_LIMIT")
-    return raw
-
-
 def verify_cli_approval(first, admission, approval_raw, release_policy_raw, *, inputs, policy_raw,
                         attestation_raw, metadata_files, cache):
     """Called under the existing writer lock. The direct approval is verified by the caller."""
@@ -118,18 +107,7 @@ def verify_cli_approval(first, admission, approval_raw, release_policy_raw, *, i
          "CLI_RELEASE_POLICY")
     ctx = parse(first["authority_raw"])
     tuf = ctx["tuf_review_context"]
-    # No new bootstrap, missing cache or local rollback to a pre-reservation view.
-    retained = cached_metadata(cache, "timestamp", Timestamp).signed
-    retained_snapshot = cached_metadata(cache, "snapshot", Snapshot).signed
-    need(retained.version >= tuf["timestamp_version"] and retained_snapshot.version >= tuf["snapshot_version"]
-         and (retained.version != tuf["timestamp_version"]
-              or digest(_cached_bytes(cache, "timestamp")) == tuf["timestamp_sha256"]), "CLI_CACHE_FLOOR")
-    # TUF persists the timestamp before fetching its snapshot. A partial
-    # refresh can leave the older snapshot in place. Keep both rollback floors
-    # and require the complete committed view after refresh below.
-    need(retained_snapshot.version <= retained.snapshot_meta.version, "CLI_CACHE_ORDER")
-    if retained_snapshot.version == retained.snapshot_meta.version:
-        retained.snapshot_meta.verify_length_and_hashes(_cached_bytes(cache, "snapshot"))
+    verify_cache_floor(cache, tuf, "CLI")
     expected = cli.review_target(inputs.binding_raw, tuf["namespace"])
     snapshot, timestamp = _verify_targets(
         parse(expected), parse(first["evidence_raw"]), first["proposal_raw"], first["evidence_raw"],
