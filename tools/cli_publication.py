@@ -9,6 +9,7 @@ from tuf.api.metadata import Snapshot, Targets, Timestamp
 from catalog_contract import key, need, select_preview, verify_preview_artifact
 from ledger_contract import checked as check_ledger
 import cli_distribution as cli
+import cli_runtime_profile as runtime
 from proposal import MAX_METADATA, digest, encode_proposal as encode, parse
 from published_release import approval_bytes
 from target_evidence import release_policy
@@ -26,6 +27,13 @@ class CliEvidence:
     binding_raw: bytes
     owner_policy_raw: bytes
     proofs: dict
+
+
+@dataclass(frozen=True)
+class ProfiledCliEvidence(CliEvidence):
+    """The owner pins a separately reviewed declaration for this exact release."""
+    profile_raw: bytes
+    profile_sha256: str
 
 
 def producer_path(module_id, module_version):
@@ -62,10 +70,14 @@ def _replay(first, admission, evidence, policy_raw, attestation_raw):
          and encode(checked["signed"]) == encode(ctx["builder_review"])
          and encode(checked["publishers"]) == encode(ctx["publisher_review"])
          and checked["build_raw"] == encode(ctx["provenance_review"]), "CLI_EVIDENCE_DRIFT")
-    # D.4D binds one target. Reuse D.4A's exact wire format without taking
-    # a second target selection or an arbitrary policy from the submitter.
-    return release_policy(owner.owner_policy_sha256, digest(encode(admission)),
-                          {ctx["materials"]["target"]["python"]: checked["signed"]["evidence_sha256"]})
+    python = ctx["materials"]["target"]["python"]
+    proof = checked["signed"]["evidence_sha256"]
+    if type(evidence) is ProfiledCliEvidence:
+        # Prepare and commit share this path. The producer cannot pick a
+        # replacement target, profile pin or alternate interpretation.
+        return runtime.release_policy(admission, owner.owner_policy_sha256, python, proof,
+                                      profile_raw=evidence.profile_raw, profile_sha256=evidence.profile_sha256)
+    return release_policy(owner.owner_policy_sha256, digest(encode(admission)), {python: proof})
 
 
 def prepare_cli_approval(ledger, manifests, *, prior, request_id, inputs, policy_raw, attestation_raw):
@@ -73,7 +85,8 @@ def prepare_cli_approval(ledger, manifests, *, prior, request_id, inputs, policy
     from tools.published_catalog import _snapshot
 
     need(prior is not None, "RETAINED_PAIR_REQUIRED")
-    need(type(inputs) is CliEvidence and type(inputs.owner) is Selection, "CLI_EVIDENCE_REQUIRED")
+    need(type(inputs) in (CliEvidence, ProfiledCliEvidence) and type(inputs.owner) is Selection,
+         "CLI_EVIDENCE_REQUIRED")
     check_ledger("Uuid", request_id)
     release = inputs.owner.module_id, inputs.owner.module_version
     with ledger._transaction(False) as db:
@@ -98,7 +111,8 @@ def _cached_bytes(cache, role):
 def verify_cli_approval(first, admission, approval_raw, release_policy_raw, *, inputs, policy_raw,
                         attestation_raw, metadata_files, cache):
     """Called under the existing writer lock. The direct approval is verified by the caller."""
-    need(type(inputs) is CliEvidence and type(inputs.owner) is Selection, "PUBLICATION_PROFILE_UNSUPPORTED")
+    need(type(inputs) in (CliEvidence, ProfiledCliEvidence) and type(inputs.owner) is Selection,
+         "PUBLICATION_PROFILE_UNSUPPORTED")
     policy = _replay(first, admission, inputs, policy_raw, attestation_raw)
     need(policy == release_policy_raw and digest(policy) == parse(approval_raw)["release_policy_sha256"],
          "CLI_RELEASE_POLICY")

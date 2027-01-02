@@ -9,6 +9,7 @@ on:
       - 'tests_trust/**'
       - 'docs/MOD-DIST-01D.1.md'
       - 'docs/MOD-DIST-01D.4E.md'
+      - 'docs/MOD-DIST-01D.4J.md'
       - '.github/workflows/published-admission.yml'
 
 permissions:
@@ -50,7 +51,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: a1066436aec8e2efc3dc328261d2fb3052c77329
+          ref: d30a2ad489ca8bdc2cb8ac45d3e0251a2988a9ad
           path: .upstream/targets
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -76,7 +77,7 @@ jobs:
           persist-credentials: false
       - name: Check source pins and preserve release and runtime inputs
         run: |
-          test "$(git -C .upstream/targets rev-parse HEAD)" = a1066436aec8e2efc3dc328261d2fb3052c77329
+          test "$(git -C .upstream/targets rev-parse HEAD)" = d30a2ad489ca8bdc2cb8ac45d3e0251a2988a9ad
           for name in module-publication publication-trust build-provenance source-projection; do
             diff -qr ".upstream/core/contracts/$name/v0.1.0" ".upstream/targets/contracts/$name/v0.1.0"
           done
