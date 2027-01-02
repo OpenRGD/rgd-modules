@@ -13,7 +13,8 @@ import application_admission
 import cli_distribution
 from proposal import digest, encode_proposal as encode, parse, propose
 from wheel_inspection import check_shape
-from tuf.api.metadata import Targets
+from tuf.api.exceptions import LengthOrHashMismatchError
+from tuf.api.metadata import Targets, Snapshot, Timestamp
 from tools import application_intake as intake, application_source_resolution as resolution
 from tools.review_publication import review_publication
 from tools.review_trusted_candidate import (_verify_targets, cached_metadata,
@@ -166,8 +167,18 @@ def verify(owner, *, source_inputs, policy_raw, attestation_raw, decision_raw,
          and [name for name,delegation in top.delegations.roles.items()
               if delegation.is_delegated_path(publisher_path)]==[role],
          "APPLICATION_OWNER_ROLE_SCOPE")
-    verify_target_bytes(top.targets.get(registry_path),decision_raw)
-    verify_target_bytes(child.targets.get(publisher_path),decision_raw)
+    try:
+        # Recheck the retained signed snapshot commitments for both roles,
+        # using the same direct-target rule as D.4E.
+        cached_stamp=cached_metadata(cache,"timestamp",Timestamp).signed
+        cached_snapshot=cached_metadata(cache,"snapshot",Snapshot).signed
+        cached_stamp.snapshot_meta.verify_length_and_hashes((cache/"snapshot.json").read_bytes())
+        for name in ("targets",role):
+            cached_snapshot.meta[name+".json"].verify_length_and_hashes((cache/(name+".json")).read_bytes())
+        verify_target_bytes(top.targets.get(registry_path),decision_raw)
+        verify_target_bytes(child.targets.get(publisher_path),decision_raw)
+    except LengthOrHashMismatchError as exc:
+        raise ValueError("APPLICATION_OWNER_DECISION_COMMITMENT") from exc
     return encode(dict(schema_version="openrgd.application-owner-review.v0.1-candidate",
         module_id=owner.module_id,module_version=VERSION,decision_sha256=owner.decision_sha256,
         proposal_sha256=digest(prepared["proposal"]),review_sha256=digest(prepared["review"]),

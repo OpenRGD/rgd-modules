@@ -13,7 +13,7 @@ from provenance_fixture import sign_statement
 from securesystemslib.signer import CryptoSigner
 from test_trusted_review import CatalogFixture
 from tools import application_owner_approval as approval
-from application_source_resolution import ApplicationSourceResolution
+import application_source_resolution as source_cases
 
 OUT=Path(os.environ["APP_OWNER_REPORT"])
 MODULE="org.example.profile"
@@ -23,8 +23,8 @@ NAMESPACE="org.example"
 class ApplicationOwnerApproval(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        ApplicationSourceResolution.setUpClass()
-        cls.inputs=ApplicationSourceResolution.inputs
+        source_cases.ApplicationSourceResolution.setUpClass()
+        cls.inputs=source_cases.ApplicationSourceResolution.inputs
         cls.identity=approval.propose_identity(source_inputs=cls.inputs)
         material,_=application_build.review(**approval.build_inputs(cls.inputs))
         cls.builder=CryptoSigner.generate_ed25519()
