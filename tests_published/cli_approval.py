@@ -1,18 +1,20 @@
 """D.4E with actual Foundation inputs and disposable roles. No producer release."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
 import sys
 import unittest
 from uuid import uuid4
 
 from catalog_contract import AdmissionError
+import cli_runtime_profile as runtime
 from proposal import digest, encode_proposal as encode, parse
 from published_release import TARGET, approval_bytes, select_published, validate_pair
 import reservation
 from reservation import BUILD, CAT, KEY, PREVIEW
 import target_evidence
 from test_release_ledger import control, fixture_policy
-from tools.cli_publication import CliEvidence, prepare_cli_approval, producer_path
+from tools.cli_publication import CliEvidence, ProfiledCliEvidence, prepare_cli_approval, producer_path
 from tools.cli_reservation import reserve_cli
 from tools.producer_release import prepare_policy
 from tools.publication_authority import approval_path
@@ -37,6 +39,11 @@ class CliApproval(reservation.ReservationCase):
         self.producer = producer_path(*KEY)
         self.cache = self.root / "reader"
         self.cache.mkdir(mode=0o700)
+
+    def attach_profile(self, raw, pin):
+        self.evidence = ProfiledCliEvidence(**vars(self.evidence), profile_raw=raw, profile_sha256=pin)
+        self.common["inputs"] = self.evidence
+        self.policy, self.approval = prepare_cli_approval(request_id=self.rid, **self.common)
 
     def metadata(self, version, *, top=None, delegated=None, mapping=True, **options):
         a = self.reservation
@@ -76,6 +83,38 @@ class CliApproval(reservation.ReservationCase):
         with self.assertRaises(AdmissionError):
             publish(**args)
         self.assertEqual(outbox(self.ledger, self.manifests, prior=self.prior), self.prior)
+
+    def test_profile_requires_one_exact_decision_by_both_roles(self):
+        old_policy, old_approval, old_inputs = self.policy, self.approval, self.evidence
+        sample = Path(runtime.__file__).with_name("cli-runtime.example.json").read_bytes()
+        pin = "sha256:728e6bcbb5f4490ba2d9baccf612afa09067b453ca75ff0e505f6ca4fef01d19"
+        self.attach_profile(sample, pin)
+        self.assertNotEqual(old_approval, self.approval)
+        self.assertEqual(encode(parse(self.policy)["target_policy"]), old_policy)
+        self.assertEqual(parse(self.approval)["release_policy_sha256"], digest(self.policy))
+        # Two individually valid signatures over different decisions cannot be combined.
+        self.rejected(self.publication(2, delegated={self.producer: old_approval}))
+        self.rejected(self.publication(3, top={self.registry: old_approval}))
+        args = self.publication(4)
+        other = parse(sample)
+        other["commands"]["demo"]["options"]["events"] += 1
+        changed = encode(other)
+        for replacement in (old_inputs, replace(self.evidence, profile_sha256=digest(b"other")),
+                            replace(self.evidence, profile_raw=sample + b" "),
+                            replace(self.evidence, profile_raw=changed, profile_sha256=digest(changed))):
+            self.rejected(dict(args, inputs=replacement))
+        self.rejected(dict(args, release_policy_raw=old_policy))
+        receipt = publish(**args)
+        current = outbox(self.ledger, self.manifests, prior=self.prior)
+        self.assertEqual(publish(**dict(args, prior=current)), receipt)
+        pair = self.readback(current, 5, receipt=receipt)
+        admission, published = select_published(pair, *KEY)
+        self.assertEqual(published, receipt)
+        self.assertEqual(runtime.resolve(self.policy, published["approval"], admission,
+                                         self.evidence.owner.owner_policy_sha256, self.evidence.inputs["python"],
+                                         digest(self.candidate.target.evidence)), (old_policy, sample))
+        self.assertFalse(published["installable"] or published["grants_authority"])
+        self.assertNotIn("rgd_cognition", sys.modules)
 
     def test_signed_pair_restart_and_terminal_controls(self):
         ev = self.evidence
