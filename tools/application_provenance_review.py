@@ -37,7 +37,8 @@ def check_roles(policy_pins, proofs, *, cache, namespace):
         require_builder_separation(cache, namespace, parse(raw))
 
 
-def review(*, source_inputs, origin_raw, proof_raw, policy_pins, proofs, cache=None, namespace=None):
+def review(*, source_inputs, origin_raw, proof_raw, policy_pins, proofs, cache=None, owner=None,
+           owner_inputs=None):
     """Always replay original inputs. A successful test pair cannot approve an alternative."""
     original = source_inputs["intake_inputs"]
     resolution = source.prepare(**source_inputs)
@@ -57,11 +58,24 @@ def review(*, source_inputs, origin_raw, proof_raw, policy_pins, proofs, cache=N
                            policy_pins=policy_pins, proofs=proofs)
     report = parse(paired)
     checked = report["both_signatures_verified"]
+    authenticated = {}
+    namespace = None
     if checked:
+        # Use the same application policy, attestation and refreshed cache for
+        # both candidate owner commitments and the companion separation check.
+        from tools import application_owner_approval as approval
+        need(type(owner) is approval.OwnerSelection and cache is not None
+             and type(owner_inputs) is dict and set(owner_inputs) == {"decision_raw", "metadata_files", "bootstrap"}
+             and owner.builder_policy_sha256 == policy_pins["application"], "APPLICATION_OWNER_SELECTION")
+        proof = proofs["application"]
+        result = approval.verify(owner, source_inputs=source_inputs, policy_raw=proof["policy"],
+                                 attestation_raw=proof["attestation"], cache_dir=cache, **owner_inputs)
+        namespace = owner.namespace
         check_roles(policy_pins, proofs, cache=cache, namespace=namespace)
+        authenticated["candidate_owner_review"] = parse(result)
     else:
-        need(cache is None and namespace is None, "APPLICATION_INCOMPLETE_ROLE_CHECK")
-    return encode(dict(schema_version=FORMAT, registry_review_sha256=decision["registry_review_sha256"],
+        need(cache is None and owner is None and owner_inputs is None, "APPLICATION_INCOMPLETE_ROLE_CHECK")
+    return encode(dict(**authenticated, schema_version=FORMAT, registry_review_sha256=decision["registry_review_sha256"],
                        resolution_sha256=digest(resolution), payload_review_sha256=digest(materials),
                        provenance_sha256=digest(paired), material_pins=report["material_pins"],
                        core_inventory_sha256=report["core_inventory_sha256"], lock_sha256=decision["lock_sha256"],

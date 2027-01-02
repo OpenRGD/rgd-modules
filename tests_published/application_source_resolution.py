@@ -18,26 +18,22 @@ def read(folder):
     return {p.name:p.read_bytes() for p in (WORK/folder).iterdir()}
 
 
-def inputs():
-    base=Path(core.__file__).parent/"applications"
-    raw=(base/"profile-9-source-selection.json").read_bytes()
-    rows=source.selection(raw,resolution.SOURCE_SELECTION)["sources"]
-    return dict(source_selection_raw=raw,
-        repositories={r["filename"]:SOURCE/r["filename"]/"repo" for r in rows},
-        index_observations={r["filename"]:(SOURCE/r["filename"]/"index.json").read_bytes() for r in rows},
-        materials=(WORK/"materials.json").read_bytes(),
-        intake_inputs=dict(selection_raw=(base/"profile-9.json").read_bytes(),
-            producer=(WORK.parent/"profile-producer-candidate/producer-evidence.json").read_bytes(),
-            evidence=Path(os.environ["APP_EVIDENCE"]).read_bytes(),
-            application_repo=Path(os.environ["APP_REPO"]), companion_repo=Path(os.environ["COMPANION_REPO"]),
-            wheels=read("wheelhouse"), lock=(WORK/"requirements.lock").read_bytes(),
-            reference_wheels=read("reference"), tool_wheels=read("tools")))
-
-
 class ApplicationSourceResolution(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.inputs = inputs()
+        base=Path(core.__file__).parent/"applications"
+        raw=(base/"profile-9-source-selection.json").read_bytes()
+        rows=source.selection(raw,resolution.SOURCE_SELECTION)["sources"]
+        cls.inputs=dict(source_selection_raw=raw,
+            repositories={r["filename"]:SOURCE/r["filename"]/"repo" for r in rows},
+            index_observations={r["filename"]:(SOURCE/r["filename"]/"index.json").read_bytes() for r in rows},
+            materials=(WORK/"materials.json").read_bytes(),
+            intake_inputs=dict(selection_raw=(base/"profile-9.json").read_bytes(),
+                producer=(WORK.parent/"profile-producer-candidate/producer-evidence.json").read_bytes(),
+                evidence=Path(os.environ["APP_EVIDENCE"]).read_bytes(),
+                application_repo=Path(os.environ["APP_REPO"]), companion_repo=Path(os.environ["COMPANION_REPO"]),
+                wheels=read("wheelhouse"), lock=(WORK/"requirements.lock").read_bytes(),
+                reference_wheels=read("reference"), tool_wheels=read("tools")))
 
     def test_prepare_exact_seven_owner_decisions_without_admitting(self):
         raw=resolution.prepare(**self.inputs)

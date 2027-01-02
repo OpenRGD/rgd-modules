@@ -3,6 +3,12 @@ description: Prepare pinned source observations and exercise Registry review wit
 runs:
   using: composite
   steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        repository: OpenRGD/rgd-modules
+        ref: 6c5d146d8c9fec9ba21e328b648233b27f05f4b9
+        path: .inputs/application-owner
+        persist-credentials: false
     - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
       id: reviewer
       with:
@@ -21,7 +27,7 @@ runs:
         "$REVIEW_PYTHON" -IB -m venv "$APP_WORK/reviewer"
         py="$APP_WORK/reviewer/bin/python"
         "$py" -IB -m pip install --only-binary=:all: --no-deps --require-hashes -r "$trust/review-tools.cp312.lock"
-        export PYTHONPATH="$APP_PATH:$build/applications:$other:$repo:$repo/tests_published:$repo/tests_trust"
+        export PYTHONPATH="$APP_PATH:$build/applications:$other:$repo:$repo/tests_published:$repo/tests_trust:$GITHUB_WORKSPACE/.inputs/application-owner"
         export APP_EVIDENCE="$APP_WORK/closure-evidence.json" APP_SOURCE_REPOS="$RUNNER_TEMP/application-sources"
         export APP_SOURCE_REPORT="$RUNNER_TEMP/application-source-resolution" APP_ORIGIN="$APP_WORK/origin"
         export PIP_NO_INDEX=1 PYTHONDONTWRITEBYTECODE=1

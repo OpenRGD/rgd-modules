@@ -1,7 +1,7 @@
-name: MOD-DIST-01D.4L application provenance
+name: MOD-DIST application source resolution
 on:
   pull_request:
-    paths: ['tools/application_provenance_review.py', 'tests_published/paired_provenance.py', 'tests_published/application-trust/**', 'docs/MOD-DIST-01D.4L.md', 'tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-admission.yml']
+    paths: ['tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-admission.yml']
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: cb673d2136cdad761ca780c87b875c531ca93aa4
+          ref: 2d7828ca10d40f1589ff1d07c35ef9eca5950040
           path: .inputs/core4k
           persist-credentials: false
       - uses: ./.inputs/core4k/contracts/build-provenance/v0.3.0/applications
@@ -31,7 +31,17 @@ jobs:
           for mode in -B -BO; do
             python "$mode" tests_published/application_intake.py
           done
-      - uses: ./tests_published/application-trust
+      - name: Replay independent source inputs and prepare exact owner decisions
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$APP_PATH:$PWD"
+          export APP_EVIDENCE="$APP_WORK/closure-evidence.json"
+          export APP_SOURCE_REPOS="$RUNNER_TEMP/application-sources"
+          export APP_SOURCE_REPORT="$RUNNER_TEMP/application-source-resolution"
+          root=".inputs/core4k/contracts/build-provenance/v0.3.0/applications"
+          python -B "$root/prepare_source_trust.py" "$root/profile-9-source-selection.json" \
+            sha256:edec3b7661bf58c9b7e509bd193cda4289ac816cf68430e7f89777bbda8c19d9 "$APP_SOURCE_REPOS"
+          python -B tests_published/application_source_resolution.py
       - uses: actions/upload-artifact@v4
         with:
           name: application-source-resolution-candidate

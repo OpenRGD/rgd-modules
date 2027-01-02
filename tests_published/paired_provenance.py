@@ -5,12 +5,13 @@ import tempfile
 import unittest
 
 import application_provenance as builds
-from application_source_resolution import inputs, WORK, OUT
+import application_source_resolution as cases
+from application_source_resolution import WORK, OUT
 from conformance_provenance import disposable, inputs as build_inputs
 from proposal import digest, encode_proposal as encode, parse
 from test_trusted_review import CatalogFixture, NAMESPACE
 from tools import application_intake as intake, application_provenance_review as tool
-from tools.review_trusted_candidate import BASE, MemoryMetadata, Updater
+from tools import application_owner_approval as approval
 
 UNSIGNED = "sha256:1b133acf6a5041dd5e5af03c7f0ef77dcf265dcf8d1fc8841743ff09559d5aa0"
 
@@ -19,21 +20,30 @@ class PairedReview(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         origin = Path(os.environ["APP_ORIGIN"])
-        cls.args = dict(source_inputs=inputs(), origin_raw=(origin / "annotated-doc.origin-review.json").read_bytes(),
+        cases.ApplicationSourceResolution.setUpClass()
+        cls.args = dict(source_inputs=cases.ApplicationSourceResolution.inputs, origin_raw=(origin / "annotated-doc.origin-review.json").read_bytes(),
                         proof_raw=(origin / "annotated-doc.provenance.json").read_bytes())
         cls.pair = builds.materials_for(**build_inputs())
         cls.pins, cls.proofs = disposable(cls.pair)
         cls.tuf = CatalogFixture()
-        cli = (b"{}", encode(dict(module_id="org.example.review", module_version="0.1.0")), None)
-        files = cls.tuf.bundle({}, cli=cli)["metadata_files"]
+        module = "org.example.profile"
+        app = cls.proofs["application"]
+        draft = approval.prepare(module_id=module, namespace=NAMESPACE, source_inputs=cls.args["source_inputs"],
+                                 policy_raw=app["policy"], policy_sha256=cls.pins["application"],
+                                 attestation_raw=app["attestation"])
+        rp, pp = approval.decision_paths(module)
+        files = cls.tuf.bundle(None, cli=(draft["proposal"], draft["review"], None),
+                               extra_targets={rp: draft["decision"]},
+                               publisher_targets={pp: draft["decision"]})["metadata_files"]
+        cls.owner = approval.OwnerSelection(module, NAMESPACE, digest(draft["decision"]), cls.pins["application"],
+                                            digest(cls.tuf.bootstrap), digest(files["timestamp.json"]))
+        cls.owner_inputs = dict(decision_raw=draft["decision"], metadata_files=files, bootstrap=cls.tuf.bootstrap)
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         cls.cache = Path(temp.name)
-        updater = Updater(temp.name, BASE, fetcher=MemoryMetadata(files), bootstrap=cls.tuf.bootstrap)
-        updater.refresh()
         cls.unsigned = tool.review(**cls.args, policy_pins=None, proofs=None)
         cls.checked = tool.review(**cls.args, policy_pins=cls.pins, proofs=cls.proofs,
-                                  cache=cls.cache, namespace=NAMESPACE)
+                                  cache=cls.cache, owner=cls.owner, owner_inputs=cls.owner_inputs)
 
     def test_pinned_public_evidence(self):
         self.assertEqual(digest(self.unsigned), UNSIGNED)
@@ -56,6 +66,12 @@ class PairedReview(unittest.TestCase):
                       "grants_authority", "registry_admitted", "installable_by_manager", "publication_committed",
                       "namespace_delegation_approved"):
             self.assertIs(report[field], False)
+        owner = report.pop("candidate_owner_review")
+        self.assertEqual(owner["decision_sha256"], self.owner.decision_sha256)
+        self.assertEqual(owner["trusted_root_sha256"], self.owner.root_sha256)
+        self.assertTrue(owner["publisher_decision_verified"] and owner["registry_decision_verified"])
+        self.assertIs(owner["independent_companion_builder_verified"], False)
+        self.assertFalse(owner["grants_authority"])
         original = parse(self.unsigned)
         for key in ("provenance_sha256", "both_signatures_verified", "role_check_namespace", "role_key_separation_checked"):
             self.assertNotEqual(report.pop(key), original.pop(key))
@@ -77,6 +93,12 @@ class PairedReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "APPLICATION_POLICY_DRIFT"):
             tool.check_roles(dict(self.pins, companion=self.pins["application"]), self.proofs,
                              cache=self.cache, namespace=NAMESPACE)
+
+    def test_cannot_join_another_valid_application_attestation(self):
+        pins, proofs = disposable(self.pair)
+        with self.assertRaisesRegex(ValueError, "APPLICATION_OWNER_SELECTION"):
+            tool.review(**self.args, policy_pins=pins, proofs=proofs, cache=self.cache, owner=self.owner,
+                        owner_inputs=self.owner_inputs)
 
     def test_publisher_input_substitution(self):
         wheels = self.args["source_inputs"]["intake_inputs"]["wheels"]
