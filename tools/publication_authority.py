@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from tuf.api.exceptions import RepositoryError
-from tuf.api.metadata import Targets
+from tuf.api.metadata import Snapshot, Targets, Timestamp
 import projected_build
 import provenance
 from catalog_contract import AdmissionError, key, need, verify_preview_artifact
@@ -16,18 +16,46 @@ def approval_path(request_id):
     return f"publication-approvals/{request_id}.json"
 
 
+def producer_path(module_id, module_version):
+    """Distinct publication decision inside the existing publisher delegation."""
+    return f"proposals/{module_id}/publish-{module_version}.json"
+
+
+def _cached_bytes(cache, role):
+    with (cache / (role + ".json")).open("rb") as stream:
+        raw = stream.read(MAX_METADATA + 1)
+    need(0 < len(raw) <= MAX_METADATA, "PUBLICATION_METADATA_LIMIT")
+    return raw
+
+
+def verify_cache_floor(cache, tuf, profile):
+    # No new bootstrap, missing cache or local rollback to a pre-reservation view.
+    retained = cached_metadata(cache, "timestamp", Timestamp).signed
+    retained_snapshot = cached_metadata(cache, "snapshot", Snapshot).signed
+    need(retained.version >= tuf["timestamp_version"] and retained_snapshot.version >= tuf["snapshot_version"]
+         and (retained.version != tuf["timestamp_version"]
+              or digest(_cached_bytes(cache, "timestamp")) == tuf["timestamp_sha256"]), profile + "_CACHE_FLOOR")
+    # TUF persists the timestamp before fetching its snapshot. A partial
+    # refresh can leave the older snapshot in place. Keep both rollback floors
+    # and require the complete committed view after refresh below.
+    need(retained_snapshot.version <= retained.snapshot_meta.version, profile + "_CACHE_ORDER")
+    if retained_snapshot.version == retained.snapshot_meta.version:
+        retained.snapshot_meta.verify_length_and_hashes(_cached_bytes(cache, "snapshot"))
+
+
 def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attestation_raw,
                     projection_raw, metadata_files, timestamp_sha256, cache_dir, release_policy_raw=None):
     """Owner-provisioned policy, pin and existing private review cache. No bootstrap.
 
-    The standalone CLI additionally replays source, build and target evidence.
+    CLI and application profiles replay their own source, build and target evidence.
     Reopen that exact trusted context, verify signature and wheel again, and
     require a later, authenticated decision with the same trust root.
     """
     try:
         ctx = parse(first["authority_raw"])
         standalone = ctx["profile"] == "TUF_AND_ON_DEMAND_CLI_V01_CANDIDATE"
-        need(standalone or ctx["profile"] in (projected_build.CONTEXT, "TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
+        application = ctx["profile"] == "TUF_AND_APPLICATION_BUILD_PAIR_V01_CANDIDATE"
+        need(application or standalone or ctx["profile"] in (projected_build.CONTEXT, "TUF_AND_BUILD_PROVENANCE_REVIEW_CANDIDATE"),
              "PUBLICATION_PROFILE_UNSUPPORTED")
         review = parse(first["evidence_raw"])
         tuf = ctx["tuf_review_context"]
@@ -41,7 +69,13 @@ def verify_approval(first, admission, approval_raw, *, inputs, policy_raw, attes
              and digest(attestation_raw) == admission["attestation_sha256"], "PUBLICATION_PROOF_DRIFT")
         need(digest((cache / "root.json").read_bytes()) == tuf["trusted_root_sha256"], "PUBLICATION_ROOT")
         projected = ctx["profile"] == projected_build.CONTEXT
-        if standalone:
+        if application:
+            from tools.application_publication import verify_application_approval
+            snapshot, timestamp = verify_application_approval(
+                first, admission, approval_raw, release_policy_raw, inputs=inputs, policy_raw=policy_raw,
+                attestation_raw=attestation_raw, metadata_files=metadata_files, cache=cache)
+            policy = parse(policy_raw)
+        elif standalone:
             from tools.cli_publication import verify_cli_approval
             snapshot, timestamp = verify_cli_approval(
                 first, admission, approval_raw, release_policy_raw, inputs=inputs, policy_raw=policy_raw,

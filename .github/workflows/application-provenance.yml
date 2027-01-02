@@ -1,13 +1,13 @@
-name: MOD-DIST-01D.4L application provenance
+name: MOD-DIST-01D.4M application publication
 on:
   pull_request:
-    paths: ['tools/application_provenance_review.py', 'tests_published/paired_provenance.py', 'tests_published/application-trust/**', 'docs/MOD-DIST-01D.4L.md', 'tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-provenance.yml', 'tools/application_owner_approval.py']
+    paths: ['tools/application_publication.py', 'tools/publication_authority.py', 'tools/published_catalog.py', 'tests_published/application_publication.py', 'docs/MOD-DIST-01D.4M.md', 'tools/application_provenance_review.py', 'tests_published/paired_provenance.py', 'tests_published/application-trust/**', 'docs/MOD-DIST-01D.4L.md', 'tools/application_intake.py', 'tools/application_source_resolution.py', 'tests_published/application_source_resolution.py', 'tests_published/application_intake.py', 'docs/MOD-DIST-01D.4K.md', '.github/workflows/application-provenance.yml', 'tools/application_owner_approval.py']
 permissions:
   contents: read
 jobs:
   application:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: OpenRGD/openrgd
-          ref: cb673d2136cdad761ca780c87b875c531ca93aa4
+          ref: e655f78a707c26e6ef288b366f224de97cc26dbb
           path: .inputs/core4k
           persist-credentials: false
       - uses: ./.inputs/core4k/contracts/build-provenance/v0.3.0/applications
