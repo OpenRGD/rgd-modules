@@ -1,4 +1,4 @@
-"""Real Profile #8 evidence and independent Registry review."""
+"""Real Profile #9 evidence and independent Registry review."""
 import os
 from pathlib import Path
 import unittest
@@ -17,7 +17,8 @@ def read(folder):
 class ApplicationIntake(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        args = dict(selection_raw=(Path(core.__file__).parent / "applications/profile-7.json").read_bytes(),
+        args = dict(selection_raw=(Path(core.__file__).parent / "applications/profile-9.json").read_bytes(),
+                    producer=(WORK.parent / "profile-producer-candidate/producer-evidence.json").read_bytes(),
                     evidence=Path(os.environ["APP_EVIDENCE"]).read_bytes(),
                     application_repo=Path(os.environ["APP_REPO"]), companion_repo=Path(os.environ["COMPANION_REPO"]),
                     wheels=read("wheelhouse"), lock=(WORK / "requirements.lock").read_bytes(),
@@ -26,11 +27,14 @@ class ApplicationIntake(unittest.TestCase):
 
     def test_exact_intake_never_promotes(self):
         raw = intake.review(**self.args)
-        self.assertEqual(digest(raw), "sha256:d7153552fbbd9f95287ac088222924d5ac8306aa63af2a542384b69058b7e28f")
+        self.assertEqual(digest(raw), "sha256:c361ad754e8d71406612d13d34bd8f419aeef525119129d4e3e4006208730bcf")
         report = parse(raw)
         self.assertEqual(report["technical_review"], "PASS")
         self.assertEqual(report["release"], "HOLD")
-        self.assertEqual(report["release_blockers"][:2], ["APPLICATION_LICENSE_UNDECLARED", "HELD_DEPENDENCY_DOCUMENT"])
+        self.assertEqual(report["release_blockers"][0], "HELD_DEPENDENCY_DOCUMENT")
+        self.assertNotIn("APPLICATION_LICENSE_UNDECLARED", report["release_blockers"])
+        self.assertEqual(len(report["missing_external_publisher_reviews"]), 7)
+        self.assertIs(report["dependency_publishers_verified"], False)
         for flag in ("registry_admitted", "publication_committed", "installable_by_manager", "grants_authority"):
             self.assertIs(report[flag], False)
         self.assertEqual(report["materials_sha256"], digest((WORK / "materials.json").read_bytes()))
@@ -43,6 +47,13 @@ class ApplicationIntake(unittest.TestCase):
                 intake.review(**dict(self.args, evidence=evidence))
         with self.assertRaisesRegex(ValueError, "APPLICATION_SELECTION_PIN"):
             intake.review(**dict(self.args, selection_raw=self.args["selection_raw"] + b" "))
+
+    def test_other_producer_or_pre_license_root(self):
+        with self.assertRaisesRegex(ValueError, "APPLICATION_PRODUCER_PIN"):
+            intake.review(**dict(self.args, producer=self.args["producer"] + b" "))
+        earlier = (Path(core.__file__).parent / "applications/profile-7.lock").read_bytes()
+        with self.assertRaisesRegex(ValueError, "APPLICATION_LOCK_PIN"):
+            intake.review(**dict(self.args, lock=earlier))
 
     def test_missing_dependency_swapped_rebuild_and_tool(self):
         missing = dict(self.args["wheels"])
